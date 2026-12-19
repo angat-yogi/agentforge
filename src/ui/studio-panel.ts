@@ -8,6 +8,8 @@ const actions: Record<string, { command: string; title: string }> = {
   deleteAgent: { command: 'agentforge.deleteCustomAgent', title: 'Delete custom agent' },
   updateSkill: { command: 'agentforge.updateSkill', title: 'Update skill' },
   deleteConfiguration: { command: 'agentforge.deleteConfiguration', title: 'Delete configuration' },
+  inventory: { command: 'agentforge.viewConfigurationInventory', title: 'View configuration inventory' },
+  restoreRevision: { command: 'agentforge.restoreLastConfigurationRevision', title: 'Restore last configuration revision' },
   createTask: { command: 'agentforge.createTask', title: 'Create task' },
   checkpoint: { command: 'agentforge.createCheckpoint', title: 'Create checkpoint' },
   publishHandoff: { command: 'agentforge.publishHandoff', title: 'Publish active handoff' },
@@ -23,6 +25,8 @@ const shortcuts = [
   { value: '/agent delete', label: 'Delete agent', detail: 'Remove a custom agent after confirmation' },
   { value: '/skill update', label: 'Update skill', detail: 'Revise an existing skill with AI review' },
   { value: '/delete', label: 'Delete configuration', detail: 'Preview reference cleanup before deletion' },
+  { value: '/inventory', label: 'View configuration inventory', detail: 'List agents, skills, hooks, and instructions' },
+  { value: '/restore', label: 'Restore last configuration revision', detail: 'Restore the latest safe edit or deletion' },
   { value: '/task create', label: 'Create task', detail: 'Start durable work tracking' },
   { value: '/checkpoint', label: 'Create checkpoint', detail: 'Record completed and remaining work' },
   { value: '/handoff publish', label: 'Publish handoff', detail: 'Write the active cross-agent handoff' }
@@ -76,6 +80,8 @@ export class StudioPanel {
       '/agent delete': 'deleteAgent',
       '/skill update': 'updateSkill',
       '/delete': 'deleteConfiguration',
+      '/inventory': 'inventory',
+      '/restore': 'restoreRevision',
       '/task create': 'createTask',
       '/checkpoint': 'checkpoint',
       '/handoff publish': 'publishHandoff',
@@ -86,6 +92,8 @@ export class StudioPanel {
   private static intent(value: string): keyof typeof actions | undefined {
     const input = value.toLowerCase();
     if (/\b(delete|remove)\b/.test(input) && /\b(skill|hook|instructions?|configuration)\b/.test(input)) return 'deleteConfiguration';
+    if (/\b(inventory|list|show)\b/.test(input) && /\b(configuration|agents?|skills?|hooks?|instructions?)\b/.test(input)) return 'inventory';
+    if (/\b(restore|rollback|undo)\b/.test(input) && /\b(configuration|change|delet|edit)\b/.test(input)) return 'restoreRevision';
     if (/\b(update|edit|revise|change)\b/.test(input) && /\bskill\b/.test(input)) return 'updateSkill';
     if (/\b(delete|remove)\b/.test(input) && /\bagent\b/.test(input)) return 'deleteAgent';
     if (/\b(create|add|make|new)\b/.test(input) && /\bagent\b/.test(input)) return 'createAgent';
@@ -125,6 +133,8 @@ button{margin-top:8px;background:var(--vscode-button-background);color:var(--vsc
 <div class="card" data-action="updateAgent"><b>Update agent</b>Revise an existing agent with a diff preview.</div>
 <div class="card" data-action="updateSkill"><b>Update skill</b>Revise an existing skill with AI and a diff preview.</div>
 <div class="card" data-action="deleteConfiguration"><b>Delete configuration</b>Preview and clean direct configuration references first.</div>
+<div class="card" data-action="inventory"><b>Configuration inventory</b>See agents, skills, hooks, and instructions.</div>
+<div class="card" data-action="restoreRevision"><b>Restore last revision</b>Safely restore the latest edit or deletion.</div>
 <div class="card" data-action="createTask"><b>Create task</b>Start durable work tracking.</div>
 <div class="card" data-action="checkpoint"><b>Create checkpoint</b>Record completed and remaining work.</div>
 <div class="card" data-action="publishHandoff"><b>Publish handoff</b>Write the active cross-agent handoff.</div>
