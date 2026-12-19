@@ -17,7 +17,7 @@ The package currently targets VS Code 1.146 or newer. The packaged SQLite driver
 3. Use **Create Task**, **Create Checkpoint**, **Generate Handoff**, and **Resume Task** to persist work independently of an AI chat.
 4. Use **Check for Configuration Updates** to fetch a bounded cache of approved official documentation. This command makes HTTPS requests only when explicitly invoked.
 
-Generated files are limited to documented instruction/skill anchors: `.github/copilot-instructions.md`, `CLAUDE.md`, and `.claude/skills/*/SKILL.md`. Existing files are preserved. Rollback only deletes unchanged files created by the latest AgentForge apply operation.
+Generated files include documented project instructions, focused custom agents, and reusable skills: `.github/copilot-instructions.md`, `.github/agents/*.agent.md`, `.github/skills/*/SKILL.md`, `CLAUDE.md`, `.claude/agents/*.md`, and `.claude/skills/*/SKILL.md`. AgentForge always creates planning, testing, and read-only review roles; it adds backend and frontend implementation roles only when repository evidence supports them. Existing files are preserved. Rollback only deletes unchanged files created by the latest AgentForge apply operation.
 
 ## Safety and limitations
 
@@ -25,7 +25,7 @@ Generated files are limited to documented instruction/skill anchors: `.github/co
 - AgentForge does not extract credentials or automatically use paid APIs.
 - Copilot model selection requires user consent and has not been live-tested against an authenticated account.
 - Claude Code support currently detects the CLI and provides project configuration; it does not assume Claude authentication grants API access.
-- Hook, custom-agent, MCP, and settings generation are intentionally unavailable until their schemas and opt-in security model are fully implemented.
+- Hook, MCP, and settings generation are intentionally unavailable until their schemas and opt-in security model are fully implemented.
 - Resume reconciles saved checkpoint evidence against `git status`; it reports differences instead of asserting that saved state is correct.
 
 The source distribution includes implementation-status, harness-compatibility, and security-model documentation under `docs/`.

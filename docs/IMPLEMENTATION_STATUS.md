@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 ## Completed
 
@@ -12,14 +12,14 @@ Updated: 2026-12-18
 ## Verified
 
 - `npm run compile`: passed.
-- Test results will be updated after the sidebar regression validation run.
+- `npm test`: passed — 8 files / 13 tests.
 - `npm run test:integration`: passed — activated in a VS Code 1.146 extension host and verified primary workflow command registration.
 - `npm run package`: passed — `agentforge-0.1.0.vsix` generated with the SQLite runtime dependency included. VSCE reports only a missing repository metadata warning.
 
 ## Current / remaining
 
 - Phase 2 in progress: model-provider abstraction, consent-gated Copilot adapter, and non-invasive Claude Code CLI detection are implemented. Live provider access remains untested.
-- Phase 3 in progress: deterministic recommendations plus validated Copilot/Claude instruction and skill generation. Preview and selective new-file application preserve conflicts; rollback and update detection remain pending.
+- Phase 3: deterministic recommendations plus validated Copilot/Claude instructions, custom agents/subagents, and reusable skills. Preview and selective new-file application preserve conflicts; rollback and update detection are implemented.
 - Phase 4 foundation: persisted SQLite tasks, projects, dependencies, sessions, artifacts, validation evidence, state transitions, append-only events, transactional checkpoints, handoff rendering, and create/view/checkpoint/handoff/resume commands.
 - Resume compares checkpoint evidence with the Git worktree, and configuration rollback deletes only unchanged AgentForge-created files.
 - Safe lifecycle events are implemented for AgentForge-managed events and VS Code file saves. Generated Copilot/Claude hooks remain intentionally out of scope pending an opt-in secure handler design.
@@ -28,7 +28,7 @@ Updated: 2026-12-18
 
 ## Known limitations
 
-- Configuration generation currently covers documented instruction/skill anchors only, not custom agents, hooks, MCP, or settings. Existing files are preserved rather than merged or overwritten.
+- Configuration generation covers documented instructions, Copilot custom agents/skills, and Claude subagents/skills. Hooks, MCP, and settings remain intentionally unavailable. Existing files are preserved rather than merged or overwritten.
 - Git reconciliation reports differences; it does not assert that the saved checkpoint is correct.
 - No live Copilot or Claude environment has been exercised.
 - The VSIX includes native `better-sqlite3` prebuilds and is larger as a result; platform-specific publishing remains a release optimization.

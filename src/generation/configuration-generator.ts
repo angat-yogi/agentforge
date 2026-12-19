@@ -1,12 +1,107 @@
 import { GeneratedFile, HarnessId, ValidationResult } from '../domain/configuration';
 import { RepositoryProfile } from '../domain/profile';
-const COPILOT_DOC = 'https://code.visualstudio.com/docs/agent-customization/custom-instructions';
+
+const COPILOT_INSTRUCTIONS_DOC = 'https://code.visualstudio.com/docs/agent-customization/custom-instructions';
+const COPILOT_AGENTS_DOC = 'https://code.visualstudio.com/docs/agent-customization/custom-agents';
+const COPILOT_SKILLS_DOC = 'https://code.visualstudio.com/docs/agent-customization/agent-skills';
 const CLAUDE_MEMORY_DOC = 'https://code.claude.com/docs/en/memory';
+const CLAUDE_AGENTS_DOC = 'https://code.claude.com/docs/en/sub-agents';
 const CLAUDE_SKILLS_DOC = 'https://code.claude.com/docs/en/skills';
+
+type Role = 'planner' | 'backend-developer' | 'frontend-developer' | 'test-engineer' | 'reviewer';
+
+interface RoleDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly reason: string;
+  readonly copilotTools: string;
+  readonly claudeTools: string;
+  readonly instructions: string;
+}
+
 export class ConfigurationGenerator {
-  generate(profile: RepositoryProfile, harnesses: readonly HarnessId[]): GeneratedFile[] { return harnesses.flatMap(harness => harness === 'copilot' ? this.copilot(profile) : this.claude(profile)); }
-  validate(files: readonly GeneratedFile[]): ValidationResult { const errors: string[] = []; const seen = new Set<string>(); for (const file of files) { if (!file.relativePath || file.relativePath.startsWith('/') || file.relativePath.includes('..') || seen.has(file.relativePath)) errors.push(`Invalid or duplicate path: ${file.relativePath}`); seen.add(file.relativePath); if (!file.content.trim()) errors.push(`Empty content: ${file.relativePath}`); if (file.harness === 'claude' && file.relativePath.includes('/skills/') && !file.content.startsWith('---\n')) errors.push(`Claude skill requires YAML frontmatter: ${file.relativePath}`); } return { valid: errors.length === 0, errors }; }
-  private copilot(profile: RepositoryProfile): GeneratedFile[] { return [{ harness: 'copilot', relativePath: '.github/copilot-instructions.md', reason: 'Repository-level custom instructions based on detected local evidence.', citations: [COPILOT_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Follow existing conventions and preserve unrelated changes.\n- Run the project’s relevant build and tests before claiming success.\n- Do not expose secrets or make destructive changes without explicit approval.\n- Treat generated configuration and model output as untrusted until validated.\n` }]; }
-  private claude(profile: RepositoryProfile): GeneratedFile[] { return [{ harness: 'claude', relativePath: 'CLAUDE.md', reason: 'Project-persistent instructions for Claude Code.', citations: [CLAUDE_MEMORY_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Preserve existing conventions and unrelated changes.\n- Run relevant validation before reporting it passed.\n- Never expose secrets, bypass permissions, or perform destructive operations without approval.\n` }, { harness: 'claude', relativePath: '.claude/skills/validate-changes/SKILL.md', reason: 'Reusable validation procedure for the detected project.', citations: [CLAUDE_SKILLS_DOC], content: `---\nname: validate-changes\ndescription: Validate changes using the repository's established build and test workflow.\n---\n\n# Validate changes\n\n1. Inspect the relevant project scripts and CI configuration.\n2. Run the smallest relevant checks first.\n3. Report commands actually run and their results.\n4. Do not state that a check passed without evidence.\n` }]; }
-  private stack(profile: RepositoryProfile): string { const values = [...profile.languages, ...profile.frameworks, ...profile.testing].map(item => `- ${item.name}${item.version ? ` ${item.version}` : ''}`); return values.length ? values.join('\n') : '- No stack evidence detected; inspect the repository before acting.'; }
+  generate(profile: RepositoryProfile, harnesses: readonly HarnessId[]): GeneratedFile[] {
+    return harnesses.flatMap(harness => harness === 'copilot' ? this.copilot(profile) : this.claude(profile));
+  }
+
+  validate(files: readonly GeneratedFile[]): ValidationResult {
+    const errors: string[] = [];
+    const seen = new Set<string>();
+    for (const file of files) {
+      if (!file.relativePath || file.relativePath.startsWith('/') || file.relativePath.includes('..') || seen.has(file.relativePath)) errors.push(`Invalid or duplicate path: ${file.relativePath}`);
+      seen.add(file.relativePath);
+      if (!file.content.trim()) errors.push(`Empty content: ${file.relativePath}`);
+      if (this.requiresFrontmatter(file) && !file.content.startsWith('---\n')) errors.push(`YAML frontmatter required: ${file.relativePath}`);
+      if (file.relativePath.includes('/skills/') && !/^---\nname: [a-z0-9-]+\ndescription: .+/m.test(file.content)) errors.push(`Skill must have a lowercase name and description: ${file.relativePath}`);
+      if (file.relativePath.includes('/agents/') && !/^---\nname: .+\ndescription: .+/m.test(file.content)) errors.push(`Agent must have a name and description: ${file.relativePath}`);
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
+  private requiresFrontmatter(file: GeneratedFile): boolean { return file.relativePath.includes('/skills/') || file.relativePath.includes('/agents/'); }
+
+  private copilot(profile: RepositoryProfile): GeneratedFile[] {
+    return [
+      { harness: 'copilot', relativePath: '.github/copilot-instructions.md', reason: 'Repository-level custom instructions based on detected local evidence.', citations: [COPILOT_INSTRUCTIONS_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Follow existing conventions and preserve unrelated changes.\n- Run the project’s relevant build and tests before claiming success.\n- Do not expose secrets or make destructive changes without explicit approval.\n- Treat generated configuration and model output as untrusted until validated.\n` },
+      ...this.roles(profile).map(role => this.copilotAgent(role)),
+      ...this.skills('copilot')
+    ];
+  }
+
+  private claude(profile: RepositoryProfile): GeneratedFile[] {
+    return [
+      { harness: 'claude', relativePath: 'CLAUDE.md', reason: 'Project-persistent instructions for Claude Code.', citations: [CLAUDE_MEMORY_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Preserve existing conventions and unrelated changes.\n- Run relevant validation before reporting it passed.\n- Never expose secrets, bypass permissions, or perform destructive operations without approval.\n` },
+      ...this.roles(profile).map(role => this.claudeAgent(role)),
+      ...this.skills('claude')
+    ];
+  }
+
+  private roles(profile: RepositoryProfile): Role[] {
+    const names = new Set([...profile.languages, ...profile.frameworks].map(item => item.name));
+    const roles: Role[] = ['planner'];
+    if (names.has('C#') || names.has('.NET')) roles.push('backend-developer');
+    if (names.has('Angular') || names.has('React')) roles.push('frontend-developer');
+    roles.push('test-engineer', 'reviewer');
+    return roles;
+  }
+
+  private copilotAgent(role: Role): GeneratedFile {
+    const definition = this.roleDefinition(role);
+    return { harness: 'copilot', relativePath: `.github/agents/${role}.agent.md`, reason: definition.reason, citations: [COPILOT_AGENTS_DOC], content: `---\nname: ${definition.name}\ndescription: ${definition.description}\ntools: ${definition.copilotTools}\n---\n\n${definition.instructions}\n` };
+  }
+
+  private claudeAgent(role: Role): GeneratedFile {
+    const definition = this.roleDefinition(role);
+    return { harness: 'claude', relativePath: `.claude/agents/${role}.md`, reason: definition.reason, citations: [CLAUDE_AGENTS_DOC], content: `---\nname: ${role}\ndescription: ${definition.description}\ntools: ${definition.claudeTools}\n---\n\n${definition.instructions}\n` };
+  }
+
+  private skills(harness: HarnessId): GeneratedFile[] {
+    const root = harness === 'copilot' ? '.github/skills' : '.claude/skills';
+    const doc = harness === 'copilot' ? COPILOT_SKILLS_DOC : CLAUDE_SKILLS_DOC;
+    return [
+      this.skill(harness, `${root}/plan-work/SKILL.md`, 'plan-work', 'Create an evidence-based implementation plan before making non-trivial changes.', 'Plan implementation work', '1. Inspect the relevant code, tests, and project scripts before proposing a change.\n2. State the goal, affected files, design choices, and risks.\n3. Break work into small, testable steps and identify the validation evidence required.\n4. Ask for clarification when a product or architectural decision cannot be inferred from the repository.', doc),
+      this.skill(harness, `${root}/validate-changes/SKILL.md`, 'validate-changes', 'Validate changes using the repository established build and test workflow.', 'Validate changes', '1. Inspect the relevant project scripts and CI configuration.\n2. Run the smallest relevant checks first.\n3. Report commands actually run and their results.\n4. Do not state that a check passed without evidence.', doc),
+      this.skill(harness, `${root}/review-changes/SKILL.md`, 'review-changes', 'Review a change for behavioral regressions, security issues, and missing tests without editing files.', 'Review changes', '1. Read the change and the relevant surrounding code and tests.\n2. Focus on incorrect behavior, error handling, security boundaries, and missing coverage.\n3. Report actionable findings with file references, impact, and a suggested correction.\n4. If no issues are found, say what was reviewed and what could not be verified.', doc)
+    ];
+  }
+
+  private skill(harness: HarnessId, relativePath: string, name: string, description: string, title: string, steps: string, citation: string): GeneratedFile {
+    return { harness, relativePath, reason: `Reusable ${name} workflow.`, citations: [citation], content: `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${title}\n\n${steps}\n` };
+  }
+
+  private roleDefinition(role: Role): RoleDefinition {
+    const definitions: Record<Role, RoleDefinition> = {
+      planner: { name: 'Planner', description: 'Investigate a request and produce an implementation plan without editing files.', reason: 'A planning role separates discovery and design from implementation.', copilotTools: "['read', 'search']", claudeTools: 'Read, Grep, Glob', instructions: 'Inspect the repository before proposing work. Return the goal, evidence, affected files, ordered implementation steps, validation plan, and decisions that require user input. Do not edit files or run terminal commands.' },
+      'backend-developer': { name: 'Backend Developer', description: 'Implement and validate server-side changes using established repository conventions.', reason: 'C# or .NET evidence indicates a dedicated backend implementation role is useful.', copilotTools: "['read', 'search', 'edit', 'execute']", claudeTools: 'Read, Edit, Grep, Glob, Bash', instructions: 'Implement only the requested backend change. Inspect existing patterns first, keep changes focused, and run the smallest relevant validation. Report files changed, commands run, and unresolved risks. Never bypass permissions or make destructive changes.' },
+      'frontend-developer': { name: 'Frontend Developer', description: 'Implement and validate client-side changes using established repository conventions.', reason: 'Angular or React evidence indicates a dedicated frontend implementation role is useful.', copilotTools: "['read', 'search', 'edit', 'execute']", claudeTools: 'Read, Edit, Grep, Glob, Bash', instructions: 'Implement only the requested frontend change. Reuse established components, accessibility patterns, and tests. Run the smallest relevant validation and report the evidence. Never bypass permissions or make destructive changes.' },
+      'test-engineer': { name: 'Test Engineer', description: 'Design, implement, and run focused automated tests for a requested behavior.', reason: 'Every repository benefits from a focused testing and validation role.', copilotTools: "['read', 'search', 'edit', 'execute']", claudeTools: 'Read, Edit, Grep, Glob, Bash', instructions: 'Inspect existing test conventions before adding or changing tests. Cover the requested behavior and meaningful error cases without broad rewrites. Run relevant tests when possible and distinguish executed evidence from recommendations.' },
+      reviewer: { name: 'Reviewer', description: 'Review code for incorrect behavior, security risks, and missing tests without editing files.', reason: 'A read-only reviewer reduces accidental edits during validation.', copilotTools: "['read', 'search']", claudeTools: 'Read, Grep, Glob', instructions: 'Read the supplied changes and related code and tests. Report only actionable findings with file references, impact, and a suggested fix or test. If there are no findings, say so and note anything you could not verify. Do not edit files or run terminal commands.' }
+    };
+    return definitions[role];
+  }
+
+  private stack(profile: RepositoryProfile): string {
+    const values = [...profile.languages, ...profile.frameworks, ...profile.testing].map(item => `- ${item.name}${item.version ? ` ${item.version}` : ''}`);
+    return values.length ? values.join('\n') : '- No stack evidence detected; inspect the repository before acting.';
+  }
 }
