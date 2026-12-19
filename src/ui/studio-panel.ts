@@ -11,6 +11,7 @@ const actions: Record<string, { command: string; title: string }> = {
   inventory: { command: 'agentforge.viewConfigurationInventory', title: 'View configuration inventory' },
   restoreRevision: { command: 'agentforge.restoreLastConfigurationRevision', title: 'Restore last configuration revision' },
   configureHooks: { command: 'agentforge.configureRestrictedHooks', title: 'Configure restricted hooks' },
+  syncSetup: { command: 'agentforge.syncSetup', title: 'Sync AgentForge setup' },
   createTask: { command: 'agentforge.createTask', title: 'Create task' },
   checkpoint: { command: 'agentforge.createCheckpoint', title: 'Create checkpoint' },
   publishHandoff: { command: 'agentforge.publishHandoff', title: 'Publish active handoff' },
@@ -29,6 +30,7 @@ const shortcuts = [
   { value: '/inventory', label: 'View configuration inventory', detail: 'List agents, skills, hooks, and instructions' },
   { value: '/restore', label: 'Restore last configuration revision', detail: 'Restore the latest safe edit or deletion' },
   { value: '/hooks', label: 'Configure restricted hooks', detail: 'Enable local lifecycle records only' },
+  { value: '/sync', label: 'Sync AgentForge setup', detail: 'Review missing files and current standards' },
   { value: '/task create', label: 'Create task', detail: 'Start durable work tracking' },
   { value: '/checkpoint', label: 'Create checkpoint', detail: 'Record completed and remaining work' },
   { value: '/handoff publish', label: 'Publish handoff', detail: 'Write the active cross-agent handoff' }
@@ -85,6 +87,7 @@ export class StudioPanel {
       '/inventory': 'inventory',
       '/restore': 'restoreRevision',
       '/hooks': 'configureHooks',
+      '/sync': 'syncSetup',
       '/task create': 'createTask',
       '/checkpoint': 'checkpoint',
       '/handoff publish': 'publishHandoff',
@@ -98,6 +101,7 @@ export class StudioPanel {
     if (/\b(inventory|list|show)\b/.test(input) && /\b(configuration|agents?|skills?|hooks?|instructions?)\b/.test(input)) return 'inventory';
     if (/\b(restore|rollback|undo)\b/.test(input) && /\b(configuration|change|delet|edit)\b/.test(input)) return 'restoreRevision';
     if (/\b(hooks?|handoff tracking|lifecycle tracking)\b/.test(input) && /\b(enable|configure|add|set up|setup)\b/.test(input)) return 'configureHooks';
+    if (/\b(sync|synchroni[sz]e|reconcile|repair)\b/.test(input) && /\b(setup|configuration|agents?|skills?|standards?)\b/.test(input)) return 'syncSetup';
     if (/\b(update|edit|revise|change)\b/.test(input) && /\bskill\b/.test(input)) return 'updateSkill';
     if (/\b(delete|remove)\b/.test(input) && /\bagent\b/.test(input)) return 'deleteAgent';
     if (/\b(create|add|make|new)\b/.test(input) && /\bagent\b/.test(input)) return 'createAgent';
@@ -140,6 +144,7 @@ button{margin-top:8px;background:var(--vscode-button-background);color:var(--vsc
 <div class="card" data-action="inventory"><b>Configuration inventory</b>See agents, skills, hooks, and instructions.</div>
 <div class="card" data-action="restoreRevision"><b>Restore last revision</b>Safely restore the latest edit or deletion.</div>
 <div class="card" data-action="configureHooks"><b>Restricted hooks</b>Opt in to local lifecycle records only.</div>
+<div class="card" data-action="syncSetup"><b>Sync setup</b>Review missing files and updated AgentForge standards.</div>
 <div class="card" data-action="createTask"><b>Create task</b>Start durable work tracking.</div>
 <div class="card" data-action="checkpoint"><b>Create checkpoint</b>Record completed and remaining work.</div>
 <div class="card" data-action="publishHandoff"><b>Publish handoff</b>Write the active cross-agent handoff.</div>

@@ -1,7 +1,7 @@
 {
   "name": "agentforge",
   "displayName": "AgentForge",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Local-first agentic SDLC setup generator.",
   "publisher": "agentforge",
   "engines": {
@@ -96,6 +96,10 @@
       {
         "command": "agentforge.configureRestrictedHooks",
         "title": "AgentForge: Configure Restricted Hooks"
+      },
+      {
+        "command": "agentforge.syncSetup",
+        "title": "AgentForge: Sync AgentForge Setup"
       },
       {
         "command": "agentforge.generateSetup",
