@@ -1,37 +1,66 @@
 # AgentForge
 
-AgentForge is a local-first VS Code extension that profiles a repository and prepares a conservative, harness-specific AI development setup.
+AgentForge is a local-first VS Code extension for creating, reviewing, synchronizing, and recovering repository-specific AI development configuration. It supports GitHub Copilot and Claude Code project configuration without requiring an AgentForge API key.
 
 ## Install
 
-1. Run `npm install`, `npm run compile`, and `npm run package` from this repository, or use the included `agentforge-0.1.0.vsix`.
-2. In VS Code, choose **Extensions: Install from VSIX** and select the VSIX.
-3. Open a trusted repository folder and run **AgentForge: Analyze Repository**.
+1. Download the release VSIX, or build one with `npm install` and `npm run package`.
+2. In VS Code, run **Extensions: Install from VSIX** and select `agentforge-<version>.vsix`.
+3. Restart VS Code, open a trusted repository folder, and run **AgentForge: Open Studio**.
 
-The package currently targets VS Code 1.146 or newer. The packaged SQLite driver includes native prebuilds; test the target platform before Marketplace publication.
+AgentForge targets VS Code 1.146 or newer. Test the VSIX on every operating system your organization supports before broad rollout because the packaged SQLite dependency includes native code.
 
-## Current workflow
+## Recommended workflow
 
-1. Analyze a trusted workspace.
-2. Optionally run **Analyze Repository with AI**, choose an available VS Code language model, review the bounded local file excerpts that will be sent, and explicitly approve the request. The resulting evidence-backed assessment is shown in an untitled preview and kept only in VS Code workspace state.
-3. Run **Generate Agentic Setup**, choose Copilot and/or Claude Code, preview the proposed files, then selectively apply them.
-4. Use **Create Task**, **Create Checkpoint**, **Generate Handoff**, and **Resume Task** to persist work independently of an AI chat.
-5. Use **Publish Active Handoff** to write the selected task checkpoint to `.agentforge/handoffs/ACTIVE.md`. Copilot and Claude receive a `resume-agentforge-handoff` skill that tells them how to safely pick it up and verify its evidence.
-6. Use **Check for Configuration Updates** to fetch a bounded cache of approved official documentation. This command makes HTTPS requests only when explicitly invoked.
+1. Open **AgentForge Studio** and run **Analyze repository**. This local scan detects the stack, tests, CI, existing AI configuration, and relevant repository documentation.
+2. Optionally choose **Analyze with AI**. AgentForge asks the user to select an available VS Code language model, shows the exact bounded file context, and requires approval before sending it.
+3. Choose **Generate setup**, preview the generated agents, skills, and instructions, then selectively apply them.
+4. Use **Sync setup** regularly. It audits supported configuration syntax and direct references before comparing the workspace with the standards in the installed AgentForge version. Missing files are preselected; existing files are never overwritten unless explicitly selected and confirmed.
+5. Use **Create task**, **Create checkpoint**, and **Publish handoff** to maintain a durable `.agentforge/handoffs/ACTIVE.md` that another agent can safely resume.
 
-Generated files include documented project instructions, focused custom agents, and reusable skills: `.github/copilot-instructions.md`, `.github/agents/*.agent.md`, `.github/skills/*/SKILL.md`, `CLAUDE.md`, `.claude/agents/*.md`, and `.claude/skills/*/SKILL.md`. AgentForge always creates planning, testing, and read-only review roles; it adds backend and frontend implementation roles only when repository evidence supports them. Existing files are preserved. Rollback only deletes unchanged files created by the latest AgentForge apply operation.
+Studio also supports slash commands such as `/analyze`, `/sync`, `/inventory`, `/restore`, `/hooks`, and `/delete`. Common plain-language requests are routed to the relevant reviewable workflow; ambiguous requests are not executed automatically.
 
-When analysis finds repository-owned knowledge, AgentForge additionally creates a `clarify-with-repository-context` skill. It identifies up to 30 relevant sources from common documentation locations, including ADRs/decisions, architecture and C4 diagrams, domain glossaries, requirements, API contracts, and runbooks. The generated skill directs agents to read the applicable sources, cite them, and ask focused questions instead of inventing unresolved requirements.
+## Configuration management
 
-## Safety and limitations
+AgentForge manages these repository-scoped configuration types:
 
-- Workspace analysis requires VS Code Workspace Trust.
-- AgentForge does not extract credentials or automatically use paid APIs.
-- AI repository analysis is optional. It lets the user select a VS Code language model and shows the exact, bounded safe-text file list and character count before an AI request. It excludes `.env`, private-key/certificate files, and filenames indicating credentials or secrets; model output is accepted only as structured JSON with file citations that match the approved context.
-- Copilot model selection requires user consent and has not been live-tested against an authenticated account.
-- Claude Code support currently detects the CLI and provides project configuration; it does not assume Claude authentication grants API access.
-- Hook, MCP, and settings generation are intentionally unavailable until their schemas and opt-in security model are fully implemented.
-- AgentForge does not generate executable Claude or Copilot hooks. The portable handoff file is updated only by an explicit user command and can be reviewed, committed, or ignored according to repository policy.
-- Resume reconciles saved checkpoint evidence against `git status`; it reports differences instead of asserting that saved state is correct.
+- Copilot instructions, agents, and skills under `.github/`
+- Claude instructions, agents, and skills under `CLAUDE.md` and `.claude/`
+- AgentForge’s local handoff and restricted-hook configuration under `.agentforge/`
 
-The source distribution includes implementation-status, harness-compatibility, and security-model documentation under `docs/`.
+Use **Configuration inventory** to see supported files. Updating an agent or skill uses a selected VS Code language model and always offers a diff preview. Deleting a supported configuration scans AgentForge configuration files for direct references, previews the cleanup, updates selected references, and moves the target to Trash.
+
+Every AgentForge edit, sync, and dependency-aware deletion is recorded locally. Use **Restore last revision** to recover the latest change without overwriting newer manual edits.
+
+## Restricted hooks
+
+**Restricted hooks** are opt-in local lifecycle records only. They write `.agentforge/hooks.json` and permit only these fixed events:
+
+- `file.saved`
+- `task.checkpoint`
+- `handoff.published`
+
+They cannot run shell commands, access URLs, invoke arbitrary actions, change permissions, or create MCP servers. AgentForge does not generate executable Claude or Copilot hooks.
+
+## Safety and privacy
+
+- Workspace analysis and writes require VS Code Workspace Trust.
+- Local analysis does not send repository content anywhere.
+- AI analysis and AI-assisted edits require a user-selected VS Code language model and explicit consent before content is shared.
+- AI analysis excludes `.env`, certificates/private keys, and filenames indicating secrets or credentials. Model output is treated as untrusted and checked against the approved context.
+- Sync’s “healthy and up to date” message means supported AgentForge configuration passed its syntax/reference audit and matches the standards shipped in the installed extension version. It does not prove application-code correctness or validate arbitrary third-party configuration.
+- Existing configuration is only replaced after preview, selection, and confirmation.
+
+## Development and release checks
+
+Run the following before publishing a VSIX:
+
+```sh
+npm run compile
+npm test
+npm run package
+```
+
+For a production rollout, also test the packaged VSIX in a clean VS Code profile on each supported platform, authenticate with the organization-approved AI providers, review generated files in representative repositories, and obtain security/privacy approval for the allowed model providers. Publishing to the VS Code Marketplace additionally requires a verified publisher identity, Marketplace listing assets, and a release process; internal Azure DevOps distribution can use the signed VSIX instead.
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md), and [`docs/HARNESS_COMPATIBILITY.md`](docs/HARNESS_COMPATIBILITY.md) for implementation details.

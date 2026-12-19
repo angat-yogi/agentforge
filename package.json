@@ -28,7 +28,14 @@
     "test:integration": "npm run compile && npm run compile:integration && node out-test/runTest.js",
     "package": "npm run compile && npx @vscode/vsce package"
   },
-  "keywords": [],
+  "keywords": [
+    "ai",
+    "agents",
+    "copilot",
+    "claude",
+    "sdlc",
+    "developer-tools"
+  ],
   "author": "",
   "license": "MIT",
   "repository": {
