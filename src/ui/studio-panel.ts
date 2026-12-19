@@ -6,6 +6,7 @@ const actions: Record<string, { command: string; title: string }> = {
   createAgent: { command: 'agentforge.createCustomAgent', title: 'Create custom agent' },
   updateAgent: { command: 'agentforge.updateCustomAgent', title: 'Update custom agent' },
   deleteAgent: { command: 'agentforge.deleteCustomAgent', title: 'Delete custom agent' },
+  updateSkill: { command: 'agentforge.updateSkill', title: 'Update skill' },
   createTask: { command: 'agentforge.createTask', title: 'Create task' },
   checkpoint: { command: 'agentforge.createCheckpoint', title: 'Create checkpoint' },
   publishHandoff: { command: 'agentforge.publishHandoff', title: 'Publish active handoff' },
@@ -19,6 +20,7 @@ const shortcuts = [
   { value: '/agent create', label: 'Create agent', detail: 'Draft a constrained custom agent' },
   { value: '/agent update', label: 'Update agent', detail: 'Revise an existing agent' },
   { value: '/agent delete', label: 'Delete agent', detail: 'Remove a custom agent after confirmation' },
+  { value: '/skill update', label: 'Update skill', detail: 'Revise an existing skill with AI review' },
   { value: '/task create', label: 'Create task', detail: 'Start durable work tracking' },
   { value: '/checkpoint', label: 'Create checkpoint', detail: 'Record completed and remaining work' },
   { value: '/handoff publish', label: 'Publish handoff', detail: 'Write the active cross-agent handoff' }
@@ -50,6 +52,15 @@ export class StudioPanel {
           void panel.webview.postMessage({ type: 'notice', text: 'Choose a command from the menu after typing /.' });
         }
       }
+      if (message?.type === 'natural' && typeof message.value === 'string') {
+        const key = StudioPanel.intent(message.value);
+        if (key && actions[key]) {
+          await vscode.commands.executeCommand(actions[key].command, message.value);
+          void panel.webview.postMessage({ type: 'activity', text: `Interpreted request as: ${actions[key].title}` });
+        } else {
+          void panel.webview.postMessage({ type: 'notice', text: 'I could not safely identify an action. Try a slash command, or say “update an existing agent” or “update an existing skill”.' });
+        }
+      }
     }, undefined, context.subscriptions);
   }
 
@@ -61,11 +72,27 @@ export class StudioPanel {
       '/agent create': 'createAgent',
       '/agent update': 'updateAgent',
       '/agent delete': 'deleteAgent',
+      '/skill update': 'updateSkill',
       '/task create': 'createTask',
       '/checkpoint': 'checkpoint',
       '/handoff publish': 'publishHandoff',
       '/setup': 'generateSetup'
     } as Record<string, keyof typeof actions>)[input];
+  }
+
+  private static intent(value: string): keyof typeof actions | undefined {
+    const input = value.toLowerCase();
+    if (/\b(update|edit|revise|change)\b/.test(input) && /\bskill\b/.test(input)) return 'updateSkill';
+    if (/\b(delete|remove)\b/.test(input) && /\bagent\b/.test(input)) return 'deleteAgent';
+    if (/\b(create|add|make|new)\b/.test(input) && /\bagent\b/.test(input)) return 'createAgent';
+    if (/\b(update|edit|revise|change)\b/.test(input) && /\bagent\b/.test(input)) return 'updateAgent';
+    if (/\b(analy[sz]e|scan|inspect)\b/.test(input) && /\b(ai|copilot|model)\b/.test(input)) return 'analyzeAi';
+    if (/\b(analy[sz]e|scan|inspect)\b/.test(input)) return 'analyze';
+    if (/\b(generate|create|set up|setup)\b/.test(input) && /\b(setup|configuration|agents?|skills?)\b/.test(input)) return 'generateSetup';
+    if (/\b(create|start|new)\b/.test(input) && /\btask\b/.test(input)) return 'createTask';
+    if (/\b(checkpoint|progress)\b/.test(input)) return 'checkpoint';
+    if (/\b(publish|write|create)\b/.test(input) && /\bhandoff\b/.test(input)) return 'publishHandoff';
+    return undefined;
   }
 
   private static html(webview: vscode.Webview): string {
@@ -92,11 +119,12 @@ button{margin-top:8px;background:var(--vscode-button-background);color:var(--vsc
 <div class="card" data-action="generateSetup"><b>Generate setup</b>Preview agents, skills, and instructions.</div>
 <div class="card" data-action="createAgent"><b>Create agent</b>Draft a constrained Copilot or Claude agent.</div>
 <div class="card" data-action="updateAgent"><b>Update agent</b>Revise an existing agent with a diff preview.</div>
+<div class="card" data-action="updateSkill"><b>Update skill</b>Revise an existing skill with AI and a diff preview.</div>
 <div class="card" data-action="createTask"><b>Create task</b>Start durable work tracking.</div>
 <div class="card" data-action="checkpoint"><b>Create checkpoint</b>Record completed and remaining work.</div>
 <div class="card" data-action="publishHandoff"><b>Publish handoff</b>Write the active cross-agent handoff.</div>
 </div>
-<h2>Command composer</h2><p class="muted">Type <code>/</code> to browse commands, then press Enter or choose “Run safely.”</p>
+<h2>Command composer</h2><p class="muted">Type <code>/</code> to browse commands, or describe what you need in plain language. AgentForge recognizes common requests and still asks you to approve any AI use or file change.</p>
 <div class="composer"><textarea id="composer" aria-label="AgentForge command composer" placeholder="Type / to browse commands"></textarea><div id="suggestions" class="suggestions" hidden></div></div>
 <button id="run">Run safely</button><div id="activity">Ready. Studio always routes work through AgentForge commands and approval steps.</div>
 <script nonce="${nonce}">
@@ -116,8 +144,9 @@ const renderSuggestions=()=>{
 };
 document.querySelectorAll('[data-action]').forEach(element=>element.onclick=()=>vscode.postMessage({type:'action',action:element.dataset.action}));
 composer.addEventListener('input',renderSuggestions);
-composer.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&composer.value.trim().startsWith('/')){event.preventDefault();suggestions.hidden=true;vscode.postMessage({type:'slash',value:composer.value});}});
-document.getElementById('run').onclick=()=>vscode.postMessage({type:'slash',value:composer.value});
+const runComposer=()=>{const value=composer.value.trim();vscode.postMessage({type:value.startsWith('/')?'slash':'natural',value});};
+composer.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&composer.value.trim()){event.preventDefault();suggestions.hidden=true;runComposer();}});
+document.getElementById('run').onclick=runComposer;
 window.addEventListener('message',event=>{if(event.data.type==='activity')activity.textContent='Started: '+event.data.text;if(event.data.type==='notice')activity.textContent=event.data.text;});
 </script></body></html>`;
   }
