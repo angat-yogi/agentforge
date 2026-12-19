@@ -9,7 +9,7 @@ export const normalizeAgentDraft = (content: string, harness: HarnessId, tools: 
   if (!value.startsWith('---\n')) return value;
   const end = value.indexOf('\n---', 4);
   if (end < 0) return value;
-  const frontmatter = value.slice(0, end).replace(/^tools:.*$/m, toolLine);
+  const frontmatter = value.slice(0, end).replace(/^tools:.*$/m, toolLine).split('\n').filter(line => !/^\s*-\s*(read|search|edit|execute|Read|Grep|Glob|Edit|Bash)\s*$/.test(line)).join('\n');
   const withTools = /^tools:/m.test(frontmatter) ? frontmatter : `${frontmatter}\n${toolLine}`;
   return `${withTools}${value.slice(end)}`;
 };

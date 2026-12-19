@@ -17,4 +17,10 @@ describe('agent file manager', () => {
     expect(draft).toContain('tools: Read, Grep');
     expect(validateAgentDraft(draft, 'claude')).toBeUndefined();
   });
+  it('removes a duplicate model-generated tool list from frontmatter', () => {
+    const draft = normalizeAgentDraft('---\nname: reviewer\ndescription: Review changes\ntools: [\'read\']\n  - read\n  - search\n---\nReview.', 'copilot', ['read', 'search']);
+    expect(draft).toContain("tools: ['read', 'search']");
+    expect(draft).not.toContain('  - read');
+    expect(validateAgentDraft(draft, 'copilot')).toBeUndefined();
+  });
 });
