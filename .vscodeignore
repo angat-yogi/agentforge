@@ -1,0 +1,10 @@
+.vscode/**
+src/**
+test/**
+out-test/**
+test-workspace/**
+docs/**
+*.ts
+tsconfig.json
+tsconfig.integration.json
+vitest.config.ts

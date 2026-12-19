@@ -1,0 +1,5 @@
+import { describe, expect, it } from 'vitest';
+import { LifecycleBridge, LifecycleSink } from '../src/lifecycle/lifecycle-bridge';
+const events: unknown[] = [];
+const sink: LifecycleSink = { recordEvent: input => { events.push(input); return { id: 'event', timestamp: 'now', evidence: input.evidence ?? [], ...input }; } };
+describe('LifecycleBridge', () => { it('accepts bounded approved metadata', () => { events.length = 0; new LifecycleBridge(sink).record({ taskId: 'task', eventType: 'file.saved', summary: 'Saved src/app.ts', evidence: ['src/app.ts'], source: 'extension' }); expect(events).toHaveLength(1); }); it('rejects unsupported events and oversized summaries', () => { const bridge = new LifecycleBridge(sink); expect(() => bridge.record({ taskId: 'task', eventType: 'shell.executed', summary: 'bad', source: 'hook' })).toThrow('Unsupported'); expect(() => bridge.record({ taskId: 'task', eventType: 'file.saved', summary: 'x'.repeat(501), source: 'extension' })).toThrow('500'); }); });

@@ -1,0 +1,34 @@
+# Implementation status
+
+Updated: 2026-12-18
+
+## Completed
+
+- Phase 1 extension manifest, activity-bar dashboard, command registration, trusted-workspace analyzer command.
+- Repository profiling for C#, .NET target framework, TypeScript/JavaScript, Angular, React dependency evidence, Vitest/Jest, Docker, SQL scripts, CI pipelines, and Copilot/Claude configuration discovery.
+- Evidence/confidence model and conservative architecture heuristics.
+- Architecture, security, state, plan, and compatibility documentation.
+
+## Verified
+
+- `npm run compile`: passed.
+- `npm test`: passed — 7 test files / 11 tests.
+- `npm run test:integration`: passed — activated in a VS Code 1.146 extension host and verified primary workflow command registration.
+- `npm run package`: passed — `agentforge-0.1.0.vsix` generated with the SQLite runtime dependency included. VSCE reports only a missing repository metadata warning.
+
+## Current / remaining
+
+- Phase 2 in progress: model-provider abstraction, consent-gated Copilot adapter, and non-invasive Claude Code CLI detection are implemented. Live provider access remains untested.
+- Phase 3 in progress: deterministic recommendations plus validated Copilot/Claude instruction and skill generation. Preview and selective new-file application preserve conflicts; rollback and update detection remain pending.
+- Phase 4 foundation: persisted SQLite tasks, projects, dependencies, sessions, artifacts, validation evidence, state transitions, append-only events, transactional checkpoints, handoff rendering, and create/view/checkpoint/handoff/resume commands.
+- Resume compares checkpoint evidence with the Git worktree, and configuration rollback deletes only unchanged AgentForge-created files.
+- Safe lifecycle events are implemented for AgentForge-managed events and VS Code file saves. Generated Copilot/Claude hooks remain intentionally out of scope pending an opt-in secure handler design.
+- Documentation update detection is available through the explicit check command: approved HTTPS domains only, response-size limits, local cache, and no execution of retrieved content.
+- Extension-host activation coverage is in place. Remaining: broader VS Code integration scenarios and product polish.
+
+## Known limitations
+
+- Configuration generation currently covers documented instruction/skill anchors only, not custom agents, hooks, MCP, or settings. Existing files are preserved rather than merged or overwritten.
+- Git reconciliation reports differences; it does not assert that the saved checkpoint is correct.
+- No live Copilot or Claude environment has been exercised.
+- The VSIX includes native `better-sqlite3` prebuilds and is larger as a result; platform-specific publishing remains a release optimization.

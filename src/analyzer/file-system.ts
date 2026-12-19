@@ -1,0 +1,5 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+const DEFAULT_IGNORES = new Set(['.git', 'node_modules', 'bin', 'obj', 'dist', 'build', 'coverage', '.next', '.angular']);
+export interface FileSystem { readFile(path: string): Promise<string>; listFiles(root: string, token?: { isCancellationRequested: boolean }): Promise<string[]>; }
+export class LocalFileSystem implements FileSystem { async readFile(filePath: string): Promise<string> { return fs.readFile(filePath, 'utf8'); } async listFiles(root: string, token?: { isCancellationRequested: boolean }): Promise<string[]> { const result: string[] = []; const ignored = new Set(DEFAULT_IGNORES); const visit = async (directory: string): Promise<void> => { if (token?.isCancellationRequested) return; const entries = await fs.readdir(directory, { withFileTypes: true }); for (const entry of entries) { if (token?.isCancellationRequested) return; if (ignored.has(entry.name)) continue; const full = path.join(directory, entry.name); if (entry.isDirectory()) await visit(full); else if (entry.isFile()) result.push(full); } }; await visit(root); return result; } }

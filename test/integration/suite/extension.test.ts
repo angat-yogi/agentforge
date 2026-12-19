@@ -1,0 +1,3 @@
+import * as assert from 'node:assert';
+import * as vscode from 'vscode';
+suite('AgentForge extension', () => { test('activates and registers the primary workflow commands', async () => { const extension = vscode.extensions.getExtension('agentforge.agentforge'); assert.ok(extension, 'AgentForge extension should be discoverable'); await extension.activate(); const commands = await vscode.commands.getCommands(true); for (const command of ['agentforge.analyzeRepository', 'agentforge.generateSetup', 'agentforge.applyConfiguration', 'agentforge.createTask', 'agentforge.resumeTask', 'agentforge.rollbackConfiguration']) assert.ok(commands.includes(command), `${command} should be registered`); }); });

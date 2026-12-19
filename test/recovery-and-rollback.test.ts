@@ -1,0 +1,9 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ConfigurationOperationStore } from '../src/generation/configuration-operation-store';
+import { RecoveryEngine, WorktreeStatusReader } from '../src/state/recovery-engine';
+const directories: string[] = [];
+afterEach(async () => { await Promise.all(directories.splice(0).map(directory => rm(directory, { recursive: true, force: true }))); });
+describe('recovery and rollback', () => { it('flags checkpoint and worktree discrepancies', async () => { const reader: WorktreeStatusReader = { changedFiles: async () => ['src/new.ts', 'src/recorded.ts'] }; const assessment = await new RecoveryEngine(reader).reconcile('/repo', { id: 'c', taskId: 't', summary: 'test', remainingWork: [], observedModifiedFiles: ['src/recorded.ts', 'src/missing.ts'], createdAt: 'now' }); expect(assessment.unrecordedChanges).toEqual(['src/new.ts']); expect(assessment.recordedButMissing).toEqual(['src/missing.ts']); }); it('rolls back only unchanged AgentForge-created files', async () => { const root = await mkdtemp(path.join(tmpdir(), 'agentforge-rollback-')); directories.push(root); const store = new ConfigurationOperationStore(path.join(root, 'storage')); await writeFile(path.join(root, 'created.md'), 'generated'); await writeFile(path.join(root, 'changed.md'), 'edited'); const operation = await store.record(root, [{ relativePath: 'created.md', content: 'generated' }, { relativePath: 'changed.md', content: 'original' }]); const result = await store.rollback(operation); expect(result).toEqual({ removed: ['created.md'], conflicts: ['changed.md'] }); await expect(readFile(path.join(root, 'changed.md'), 'utf8')).resolves.toBe('edited'); }); });
