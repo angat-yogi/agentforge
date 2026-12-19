@@ -7,6 +7,7 @@ Updated: 2026-12-19
 - Phase 1 extension manifest, activity-bar dashboard, command registration, trusted-workspace analyzer command.
 - Repository profiling for C#, .NET target framework, TypeScript/JavaScript, Angular, React dependency evidence, Vitest/Jest, Docker, SQL scripts, CI pipelines, and Copilot/Claude configuration discovery.
 - Repository knowledge discovery for ADRs/decisions, architecture/C4 materials, domain glossaries, requirements, API contracts, runbooks, and conventional documentation folders.
+- Opt-in AI repository analysis through a user-selected VS Code language model, bounded safe-text context, explicit pre-send confirmation, structured-result validation, and evidence citation filtering.
 - Evidence/confidence model and conservative architecture heuristics.
 - Architecture, security, state, plan, and compatibility documentation.
 
@@ -19,7 +20,7 @@ Updated: 2026-12-19
 
 ## Current / remaining
 
-- Phase 2 in progress: model-provider abstraction, consent-gated Copilot adapter, and non-invasive Claude Code CLI detection are implemented. Live provider access remains untested.
+- Phase 2: model-provider abstraction, user-selected VS Code language-model analysis, consent-gated Copilot adapter, and non-invasive Claude Code CLI detection are implemented. Live provider access remains untested.
 - Phase 3: deterministic recommendations plus validated Copilot/Claude instructions, custom agents/subagents, and reusable skills. When repository knowledge is detected, a grounded clarification skill is generated with actual source paths. Preview and selective new-file application preserve conflicts; rollback and update detection are implemented.
 - Phase 4 foundation: persisted SQLite tasks, projects, dependencies, sessions, artifacts, validation evidence, state transitions, append-only events, transactional checkpoints, handoff rendering, and create/view/checkpoint/handoff/resume commands.
 - Resume compares checkpoint evidence with the Git worktree, and configuration rollback deletes only unchanged AgentForge-created files.
@@ -32,4 +33,5 @@ Updated: 2026-12-19
 - Configuration generation covers documented instructions, Copilot custom agents/skills, and Claude subagents/skills. Hooks, MCP, and settings remain intentionally unavailable. Existing files are preserved rather than merged or overwritten.
 - Git reconciliation reports differences; it does not assert that the saved checkpoint is correct.
 - No live Copilot or Claude environment has been exercised.
+- AI analysis requires a provider that exposes a VS Code Language Model API; provider-specific models, quotas, and organizational policy control availability. Claude CLI detection does not make Claude Code a selectable VS Code language model.
 - The VSIX includes native `better-sqlite3` prebuilds and is larger as a result; platform-specific publishing remains a release optimization.

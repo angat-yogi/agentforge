@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { LocalFileSystem } from './analyzer/file-system';
 import { RepositoryAnalyzer } from './analyzer/repository-analyzer';
+import { AiRepositoryAnalyzer } from './analyzer/ai-repository-analyzer';
 import { DashboardProvider } from './ui/dashboard-provider';
 import { CopilotModelProvider } from './adapters/copilot-model-provider';
 import { ClaudeCodeDetector } from './adapters/claude-code-detector';
@@ -41,6 +42,37 @@ export function activate(context: vscode.ExtensionContext): void {
     const folder = vscode.workspace.workspaceFolders?.[0]; if (!folder) { void vscode.window.showWarningMessage('AgentForge needs an open workspace folder.'); return; }
     if (!vscode.workspace.isTrusted) { void vscode.window.showWarningMessage('Trust this workspace before AgentForge analyzes it.'); return; }
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'AgentForge: analyzing repository', cancellable: true }, async (_, token) => { const profile = await new RepositoryAnalyzer(new LocalFileSystem()).analyze(folder.uri.fsPath, token); dashboard.setProfile(profile); await context.workspaceState.update(`profile:${folder.uri.fsPath}`, profile); void vscode.window.showInformationMessage(`AgentForge detected ${profile.frameworks.length + profile.languages.length} technologies.`); });
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand('agentforge.analyzeRepositoryWithAi', async () => {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) { void vscode.window.showWarningMessage('AgentForge needs an open workspace folder.'); return; }
+    if (!vscode.workspace.isTrusted) { void vscode.window.showWarningMessage('Trust this workspace before AgentForge analyzes it.'); return; }
+    const models = await vscode.lm.selectChatModels();
+    if (!models.length) { void vscode.window.showWarningMessage('No VS Code language models are available. Install and sign in to an approved AI provider, then try again.'); return; }
+    const selected = await vscode.window.showQuickPick(models.map(model => ({ label: model.name, description: `${model.vendor} · ${model.family}`, detail: model.id, model })), { title: 'Choose the AI model for repository analysis', placeHolder: 'Only the selected model receives the approved context.' });
+    if (!selected) return;
+    const localFileSystem = new LocalFileSystem();
+    const localProfile = await new RepositoryAnalyzer(localFileSystem).analyze(folder.uri.fsPath);
+    const analyzer = new AiRepositoryAnalyzer(localFileSystem);
+    const aiContext = await analyzer.prepare(folder.uri.fsPath, localProfile);
+    if (!aiContext.files.length) { void vscode.window.showWarningMessage('AgentForge found no safe text files to include in AI analysis.'); return; }
+    const preview = aiContext.files.map(file => `• ${file}`).join('\n');
+    const approval = await vscode.window.showWarningMessage(`AgentForge will send ${aiContext.files.length} local file excerpt(s), up to ${aiContext.characterCount.toLocaleString()} characters, to ${selected.model.name} (${selected.model.vendor}).\n\n${preview}`, { modal: true }, 'Analyze with selected model');
+    if (approval !== 'Analyze with selected model') return;
+    try {
+      const analysis = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `AgentForge: analyzing with ${selected.model.name}`, cancellable: true }, async (_, token) => {
+        const response = await selected.model.sendRequest([vscode.LanguageModelChatMessage.User(analyzer.prompt(aiContext))], {}, token);
+        let text = '';
+        for await (const fragment of response.text) text += fragment;
+        return analyzer.parse(`${selected.model.name} (${selected.model.vendor})`, text, aiContext);
+      });
+      const profile: RepositoryProfile = { ...localProfile, aiAnalysis: analysis };
+      dashboard.setProfile(profile);
+      await context.workspaceState.update(`profile:${folder.uri.fsPath}`, profile);
+      const document = await vscode.workspace.openTextDocument({ content: `# AI-assisted repository assessment\n\nModel: ${analysis.model}\n\n## Summary\n${analysis.summary}\n\n## Architecture\n${analysis.architecture.map(item => `- ${item}`).join('\n') || '- None identified.'}\n\n## Domain concepts\n${analysis.domainConcepts.map(item => `- ${item}`).join('\n') || '- None identified.'}\n\n## Workflows\n${analysis.workflows.map(item => `- ${item}`).join('\n') || '- None identified.'}\n\n## Questions to resolve\n${analysis.questions.map(item => `- ${item}`).join('\n') || '- None identified.'}\n\n## Evidence to verify\n${analysis.evidence.map(item => `- \`${item.path}\`: ${item.claim}`).join('\n') || '- No valid file evidence returned.'}\n`, language: 'markdown' });
+      await vscode.window.showTextDocument(document, { preview: true });
+      void vscode.window.showInformationMessage('AI analysis saved locally for this workspace. Generate setup to include it in the preview.');
+    } catch (error) { void vscode.window.showWarningMessage(`AI repository analysis failed: ${error instanceof Error ? error.message : 'unknown error'}`); }
   }));
   const chooseHarnesses = async (): Promise<HarnessId[] | undefined> => { const choices = await vscode.window.showQuickPick([{ label: 'GitHub Copilot', value: 'copilot' as const }, { label: 'Claude Code', value: 'claude' as const }], { canPickMany: true, title: 'Generate documented harness configuration for' }); return choices?.map(choice => choice.value); };
   let prepared: ReturnType<ConfigurationGenerator['generate']> = [];

@@ -1,7 +1,7 @@
 {
   "name": "agentforge",
   "displayName": "AgentForge",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Local-first agentic SDLC setup generator.",
   "publisher": "agentforge",
   "engines": {
@@ -44,6 +44,10 @@
       {
         "command": "agentforge.analyzeRepository",
         "title": "AgentForge: Analyze Repository"
+      },
+      {
+        "command": "agentforge.analyzeRepositoryWithAi",
+        "title": "AgentForge: Analyze Repository with AI"
       },
       {
         "command": "agentforge.generateSetup",

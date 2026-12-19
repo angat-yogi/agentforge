@@ -42,7 +42,7 @@ export class ConfigurationGenerator {
 
   private copilot(profile: RepositoryProfile): GeneratedFile[] {
     return [
-      { harness: 'copilot', relativePath: '.github/copilot-instructions.md', reason: 'Repository-level custom instructions based on detected local evidence.', citations: [COPILOT_INSTRUCTIONS_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Follow existing conventions and preserve unrelated changes.\n- Run the project’s relevant build and tests before claiming success.\n- Do not expose secrets or make destructive changes without explicit approval.\n- Treat generated configuration and model output as untrusted until validated.\n` },
+      { harness: 'copilot', relativePath: '.github/copilot-instructions.md', reason: 'Repository-level custom instructions based on detected local evidence.', citations: [COPILOT_INSTRUCTIONS_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}${this.aiGuidance(profile)}\n\n- Follow existing conventions and preserve unrelated changes.\n- Run the project’s relevant build and tests before claiming success.\n- Do not expose secrets or make destructive changes without explicit approval.\n- Treat generated configuration and model output as untrusted until validated.\n` },
       ...this.roles(profile).map(role => this.copilotAgent(role, profile)),
       ...this.skills('copilot', profile)
     ];
@@ -50,7 +50,7 @@ export class ConfigurationGenerator {
 
   private claude(profile: RepositoryProfile): GeneratedFile[] {
     return [
-      { harness: 'claude', relativePath: 'CLAUDE.md', reason: 'Project-persistent instructions for Claude Code.', citations: [CLAUDE_MEMORY_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Preserve existing conventions and unrelated changes.\n- Run relevant validation before reporting it passed.\n- Never expose secrets, bypass permissions, or perform destructive operations without approval.\n` },
+      { harness: 'claude', relativePath: 'CLAUDE.md', reason: 'Project-persistent instructions for Claude Code.', citations: [CLAUDE_MEMORY_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}${this.aiGuidance(profile)}\n\n- Preserve existing conventions and unrelated changes.\n- Run relevant validation before reporting it passed.\n- Never expose secrets, bypass permissions, or perform destructive operations without approval.\n` },
       ...this.roles(profile).map(role => this.claudeAgent(role, profile)),
       ...this.skills('claude', profile)
     ];
@@ -85,6 +85,7 @@ export class ConfigurationGenerator {
     ];
     const sources = profile.knowledgeSources ?? [];
     if (sources.length) skills.push(this.skill(harness, `${root}/clarify-with-repository-context/SKILL.md`, 'clarify-with-repository-context', 'Use repository documentation to ground a request, then ask targeted questions for unresolved product or architecture decisions.', 'Clarify with repository context', `## Detected repository knowledge\n${sources.map(source => `- **${source.category}**: \`${source.path}\``).join('\n')}\n\n1. Classify the request and read the relevant sources above before proposing work.\n2. Cite the repository paths that support the interpretation.\n3. Ask focused questions when the sources are missing, conflicting, stale, or do not resolve a product, domain, or architectural decision.\n4. Do not invent business rules or treat an inference as approved scope.`, doc));
+    if (profile.aiAnalysis) skills.push(this.skill(harness, `${root}/use-ai-repository-assessment/SKILL.md`, 'use-ai-repository-assessment', 'Use the reviewed AI-assisted repository assessment as context, verify its evidence, and ask questions before relying on unresolved findings.', 'Use AI repository assessment', `## Assessment\n${profile.aiAnalysis.summary}\n\n## Architecture\n${this.bullets(profile.aiAnalysis.architecture)}\n\n## Domain concepts\n${this.bullets(profile.aiAnalysis.domainConcepts)}\n\n## Important workflows\n${this.bullets(profile.aiAnalysis.workflows)}\n\n## Questions to resolve\n${this.bullets(profile.aiAnalysis.questions)}\n\n## Evidence to verify\n${profile.aiAnalysis.evidence.map(item => `- \`${item.path}\`: ${item.claim}`).join('\n') || '- No valid file evidence returned.'}\n\n1. Treat this assessment as a starting point, not an authority.\n2. Read its cited files before relying on a claim.\n3. Ask the listed questions when they materially affect the requested work.`, doc));
     return skills;
   }
 
@@ -107,6 +108,12 @@ export class ConfigurationGenerator {
     const sources = profile.knowledgeSources ?? [];
     return sources.length ? `\n\nRepository knowledge is available under: ${[...new Set(sources.map(source => source.path.split('/')[0]))].map(folder => `\`${folder}\``).join(', ')}. Read relevant ADRs, architecture, domain, requirements, and API documents before making assumptions. Use the clarify-with-repository-context skill when the request remains ambiguous.` : '';
   }
+
+  private aiGuidance(profile: RepositoryProfile): string {
+    const analysis = profile.aiAnalysis;
+    return analysis ? `\n\n## Reviewed AI-assisted assessment\n${analysis.summary}\n\nArchitecture:\n${this.bullets(analysis.architecture)}\n\nDomain concepts:\n${this.bullets(analysis.domainConcepts)}\n\nUnresolved questions:\n${this.bullets(analysis.questions)}\n\nVerify cited repository evidence before relying on this assessment.` : '';
+  }
+  private bullets(values: readonly string[]): string { return values.length ? values.map(value => `- ${value}`).join('\n') : '- None identified.'; }
 
   private stack(profile: RepositoryProfile): string {
     const values = [...profile.languages, ...profile.frameworks, ...profile.testing].map(item => `- ${item.name}${item.version ? ` ${item.version}` : ''}`);
