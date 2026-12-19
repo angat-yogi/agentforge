@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentDraftPrompt, agentPath, validateAgentDraft } from '../src/agents/agent-file-manager';
+import { agentDraftPrompt, agentPath, normalizeAgentDraft, validateAgentDraft } from '../src/agents/agent-file-manager';
 
 describe('agent file manager', () => {
   it('uses harness-specific paths and rejects unsafe drafts', () => {
@@ -11,5 +11,10 @@ describe('agent file manager', () => {
     const prompt = agentDraftPrompt({ harness: 'copilot', name: 'reviewer', tools: ['read', 'search'], request: 'Review changes.' });
     expect(prompt).toContain('Allowed tools only: read, search');
     expect(prompt).toContain('do not add hooks');
+  });
+  it('inserts the user-approved tool list when a draft omitted it', () => {
+    const draft = normalizeAgentDraft('---\nname: reviewer\ndescription: Review changes\n---\nRead the change.', 'claude', ['Read', 'Grep']);
+    expect(draft).toContain('tools: Read, Grep');
+    expect(validateAgentDraft(draft, 'claude')).toBeUndefined();
   });
 });
