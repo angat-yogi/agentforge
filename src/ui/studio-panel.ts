@@ -12,23 +12,113 @@ const actions: Record<string, { command: string; title: string }> = {
   generateSetup: { command: 'agentforge.generateSetup', title: 'Generate agentic setup' }
 };
 
+const shortcuts = [
+  { value: '/analyze', label: 'Analyze repository', detail: 'Run a private local scan' },
+  { value: '/analyze-ai', label: 'Analyze with AI', detail: 'Choose an installed AI model' },
+  { value: '/setup', label: 'Generate setup', detail: 'Preview agents, skills, and instructions' },
+  { value: '/agent create', label: 'Create agent', detail: 'Draft a constrained custom agent' },
+  { value: '/agent update', label: 'Update agent', detail: 'Revise an existing agent' },
+  { value: '/agent delete', label: 'Delete agent', detail: 'Remove a custom agent after confirmation' },
+  { value: '/task create', label: 'Create task', detail: 'Start durable work tracking' },
+  { value: '/checkpoint', label: 'Create checkpoint', detail: 'Record completed and remaining work' },
+  { value: '/handoff publish', label: 'Publish handoff', detail: 'Write the active cross-agent handoff' }
+] as const;
+
 export class StudioPanel {
   static readonly command = 'agentforge.openStudio';
+
   static show(context: vscode.ExtensionContext): void {
-    const panel = vscode.window.createWebviewPanel('agentforge.studio', 'AgentForge Studio', vscode.ViewColumn.One, { enableScripts: true, retainContextWhenHidden: true });
+    const panel = vscode.window.createWebviewPanel(
+      'agentforge.studio',
+      'AgentForge Studio',
+      vscode.ViewColumn.One,
+      { enableScripts: true, retainContextWhenHidden: true }
+    );
     panel.webview.html = StudioPanel.html(panel.webview);
     panel.webview.onDidReceiveMessage(async message => {
-      if (message?.type === 'action' && typeof message.action === 'string' && actions[message.action]) { await vscode.commands.executeCommand(actions[message.action].command); void panel.webview.postMessage({ type: 'activity', text: actions[message.action].title }); return; }
+      if (message?.type === 'action' && typeof message.action === 'string' && actions[message.action]) {
+        await vscode.commands.executeCommand(actions[message.action].command);
+        void panel.webview.postMessage({ type: 'activity', text: actions[message.action].title });
+        return;
+      }
       if (message?.type === 'slash' && typeof message.value === 'string') {
         const key = StudioPanel.slash(message.value);
-        if (key && actions[key]) { await vscode.commands.executeCommand(actions[key].command); void panel.webview.postMessage({ type: 'activity', text: actions[key].title }); }
-        else void panel.webview.postMessage({ type: 'notice', text: 'Try /analyze, /analyze-ai, /agent create, /agent update, /task create, /checkpoint, /handoff publish, or /setup.' });
+        if (key && actions[key]) {
+          await vscode.commands.executeCommand(actions[key].command);
+          void panel.webview.postMessage({ type: 'activity', text: actions[key].title });
+        } else {
+          void panel.webview.postMessage({ type: 'notice', text: 'Choose a command from the menu after typing /.' });
+        }
       }
     }, undefined, context.subscriptions);
   }
+
   private static slash(value: string): keyof typeof actions | undefined {
     const input = value.trim().toLowerCase();
-    return ({ '/analyze': 'analyze', '/analyze-ai': 'analyzeAi', '/agent create': 'createAgent', '/agent update': 'updateAgent', '/agent delete': 'deleteAgent', '/task create': 'createTask', '/checkpoint': 'checkpoint', '/handoff publish': 'publishHandoff', '/setup': 'generateSetup' } as Record<string, keyof typeof actions>)[input];
+    return ({
+      '/analyze': 'analyze',
+      '/analyze-ai': 'analyzeAi',
+      '/agent create': 'createAgent',
+      '/agent update': 'updateAgent',
+      '/agent delete': 'deleteAgent',
+      '/task create': 'createTask',
+      '/checkpoint': 'checkpoint',
+      '/handoff publish': 'publishHandoff',
+      '/setup': 'generateSetup'
+    } as Record<string, keyof typeof actions>)[input];
   }
-  private static html(webview: vscode.Webview): string { const nonce = String(Date.now()); return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';"><style>body{font-family:var(--vscode-font-family);max-width:900px;margin:0 auto;padding:28px;color:var(--vscode-foreground)}h1{margin-bottom:4px}.muted{color:var(--vscode-descriptionForeground)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:20px 0}.card{border:1px solid var(--vscode-panel-border);padding:14px;border-radius:7px;background:var(--vscode-editor-background);cursor:pointer}.card:hover{background:var(--vscode-list-hoverBackground)}.card b{display:block;margin-bottom:5px}textarea{width:100%;min-height:80px;box-sizing:border-box;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border);padding:10px;border-radius:5px}button{margin-top:8px;background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:0;padding:8px 12px;border-radius:4px;cursor:pointer}#activity{margin-top:18px;font-size:.9em;color:var(--vscode-descriptionForeground)}</style></head><body><h1>AgentForge Studio</h1><p class="muted">Plan, configure, and hand off work through reviewable AgentForge workflows.</p><div class="grid"><div class="card" data-action="analyze"><b>Analyze repository</b>Local, private stack and documentation scan.</div><div class="card" data-action="analyzeAi"><b>Analyze with AI</b>Choose a model and approve context first.</div><div class="card" data-action="generateSetup"><b>Generate setup</b>Preview agents, skills, and instructions.</div><div class="card" data-action="createAgent"><b>Create agent</b>Draft a constrained Copilot or Claude agent.</div><div class="card" data-action="updateAgent"><b>Update agent</b>Revise an existing agent with a diff preview.</div><div class="card" data-action="createTask"><b>Create task</b>Start durable work tracking.</div><div class="card" data-action="checkpoint"><b>Create checkpoint</b>Record completed and remaining work.</div><div class="card" data-action="publishHandoff"><b>Publish handoff</b>Write the active cross-agent handoff.</div></div><h2>Command composer</h2><p class="muted">Supported: <code>/analyze</code>, <code>/analyze-ai</code>, <code>/agent create</code>, <code>/agent update</code>, <code>/task create</code>, <code>/checkpoint</code>, <code>/handoff publish</code>, <code>/setup</code>.</p><textarea id="composer" placeholder="Try /agent create"></textarea><button id="run">Run safely</button><div id="activity">Ready. Studio always routes work through AgentForge commands and approval steps.</div><script nonce="${nonce}">const vscode=acquireVsCodeApi();const c=document.getElementById('composer'),a=document.getElementById('activity');document.querySelectorAll('[data-action]').forEach(x=>x.onclick=()=>vscode.postMessage({type:'action',action:x.dataset.action}));document.getElementById('run').onclick=()=>vscode.postMessage({type:'slash',value:c.value});window.addEventListener('message',e=>{if(e.data.type==='activity')a.textContent='Started: '+e.data.text; if(e.data.type==='notice')a.textContent=e.data.text;});</script></body></html>`; }
+
+  private static html(webview: vscode.Webview): string {
+    const nonce = String(Date.now());
+    const shortcutJson = JSON.stringify(shortcuts).replace(/</g, '\\u003c');
+    return `<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<style>
+body{font-family:var(--vscode-font-family);max-width:900px;margin:0 auto;padding:28px;color:var(--vscode-foreground)}
+h1{margin-bottom:4px}.muted{color:var(--vscode-descriptionForeground)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:20px 0}
+.card{border:1px solid var(--vscode-panel-border);padding:14px;border-radius:7px;background:var(--vscode-editor-background);cursor:pointer}
+.card:hover{background:var(--vscode-list-hoverBackground)}.card b{display:block;margin-bottom:5px}
+.composer{position:relative}textarea{width:100%;min-height:80px;box-sizing:border-box;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border);padding:10px;border-radius:5px}
+.suggestions{position:absolute;z-index:2;top:8px;left:8px;right:8px;border:1px solid var(--vscode-widget-border);border-radius:5px;background:var(--vscode-editorWidget-background);box-shadow:0 4px 14px rgba(0,0,0,.25);overflow:hidden}
+.suggestion{display:block;width:100%;margin:0;padding:9px 12px;text-align:left;background:transparent;color:var(--vscode-foreground);border:0;border-radius:0}.suggestion:hover,.suggestion:focus{background:var(--vscode-list-hoverBackground);outline:0}.suggestion strong{display:block;font-family:var(--vscode-editor-font-family)}.suggestion span{display:block;margin-top:2px;font-size:.9em;color:var(--vscode-descriptionForeground)}
+button{margin-top:8px;background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:0;padding:8px 12px;border-radius:4px;cursor:pointer}#activity{margin-top:18px;font-size:.9em;color:var(--vscode-descriptionForeground)}
+</style></head><body>
+<h1>AgentForge Studio</h1><p class="muted">Plan, configure, and hand off work through reviewable AgentForge workflows.</p>
+<div class="grid">
+<div class="card" data-action="analyze"><b>Analyze repository</b>Local, private stack and documentation scan.</div>
+<div class="card" data-action="analyzeAi"><b>Analyze with AI</b>Choose a model and approve context first.</div>
+<div class="card" data-action="generateSetup"><b>Generate setup</b>Preview agents, skills, and instructions.</div>
+<div class="card" data-action="createAgent"><b>Create agent</b>Draft a constrained Copilot or Claude agent.</div>
+<div class="card" data-action="updateAgent"><b>Update agent</b>Revise an existing agent with a diff preview.</div>
+<div class="card" data-action="createTask"><b>Create task</b>Start durable work tracking.</div>
+<div class="card" data-action="checkpoint"><b>Create checkpoint</b>Record completed and remaining work.</div>
+<div class="card" data-action="publishHandoff"><b>Publish handoff</b>Write the active cross-agent handoff.</div>
+</div>
+<h2>Command composer</h2><p class="muted">Type <code>/</code> to browse commands, then press Enter or choose “Run safely.”</p>
+<div class="composer"><textarea id="composer" aria-label="AgentForge command composer" placeholder="Type / to browse commands"></textarea><div id="suggestions" class="suggestions" hidden></div></div>
+<button id="run">Run safely</button><div id="activity">Ready. Studio always routes work through AgentForge commands and approval steps.</div>
+<script nonce="${nonce}">
+const vscode=acquireVsCodeApi();
+const shortcuts=${shortcutJson};
+const composer=document.getElementById('composer');
+const suggestions=document.getElementById('suggestions');
+const activity=document.getElementById('activity');
+const renderSuggestions=()=>{
+  const value=composer.value.trim().toLowerCase();
+  if(!value.startsWith('/')){suggestions.hidden=true;suggestions.innerHTML='';return;}
+  const matches=shortcuts.filter(item=>item.value.startsWith(value)||item.label.toLowerCase().includes(value.slice(1)));
+  if(!matches.length){suggestions.hidden=true;suggestions.innerHTML='';return;}
+  suggestions.innerHTML=matches.map(item=>'<button class="suggestion" data-value="'+item.value+'"><strong>'+item.value+'</strong><span>'+item.label+' — '+item.detail+'</span></button>').join('');
+  suggestions.hidden=false;
+  suggestions.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>{composer.value=button.dataset.value;composer.focus();renderSuggestions();}));
+};
+document.querySelectorAll('[data-action]').forEach(element=>element.onclick=()=>vscode.postMessage({type:'action',action:element.dataset.action}));
+composer.addEventListener('input',renderSuggestions);
+composer.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&composer.value.trim().startsWith('/')){event.preventDefault();suggestions.hidden=true;vscode.postMessage({type:'slash',value:composer.value});}});
+document.getElementById('run').onclick=()=>vscode.postMessage({type:'slash',value:composer.value});
+window.addEventListener('message',event=>{if(event.data.type==='activity')activity.textContent='Started: '+event.data.text;if(event.data.type==='notice')activity.textContent=event.data.text;});
+</script></body></html>`;
+  }
 }
