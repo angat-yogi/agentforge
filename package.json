@@ -95,7 +95,8 @@
       "agentforge": [
         {
           "id": "agentforge.dashboard",
-          "name": "Dashboard"
+          "name": "Dashboard",
+          "type": "webview"
         }
       ]
     }

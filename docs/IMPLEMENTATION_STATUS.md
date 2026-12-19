@@ -12,7 +12,7 @@ Updated: 2026-12-18
 ## Verified
 
 - `npm run compile`: passed.
-- `npm test`: passed — 7 test files / 11 tests.
+- Test results will be updated after the sidebar regression validation run.
 - `npm run test:integration`: passed — activated in a VS Code 1.146 extension host and verified primary workflow command registration.
 - `npm run package`: passed — `agentforge-0.1.0.vsix` generated with the SQLite runtime dependency included. VSCE reports only a missing repository metadata warning.
 
