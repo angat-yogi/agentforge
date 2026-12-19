@@ -50,6 +50,18 @@
         "title": "AgentForge: Analyze Repository with AI"
       },
       {
+        "command": "agentforge.createCustomAgent",
+        "title": "AgentForge: Create Custom Agent"
+      },
+      {
+        "command": "agentforge.updateCustomAgent",
+        "title": "AgentForge: Update Custom Agent"
+      },
+      {
+        "command": "agentforge.deleteCustomAgent",
+        "title": "AgentForge: Delete Custom Agent"
+      },
+      {
         "command": "agentforge.generateSetup",
         "title": "AgentForge: Generate Agentic Setup"
       },

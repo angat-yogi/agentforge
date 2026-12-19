@@ -1,0 +1,15 @@
+import { describe, expect, it } from 'vitest';
+import { agentDraftPrompt, agentPath, validateAgentDraft } from '../src/agents/agent-file-manager';
+
+describe('agent file manager', () => {
+  it('uses harness-specific paths and rejects unsafe drafts', () => {
+    expect(agentPath('copilot', 'Release Reviewer')).toBe('.github/agents/release-reviewer.agent.md');
+    expect(agentPath('claude', 'Release Reviewer')).toBe('.claude/agents/release-reviewer.md');
+    expect(validateAgentDraft('---\nname: reviewer\ndescription: Review\ntools: [\'read\']\nhooks: {}\n---', 'copilot')).toContain('unsupported');
+  });
+  it('constrains the AI draft request to selected tools', () => {
+    const prompt = agentDraftPrompt({ harness: 'copilot', name: 'reviewer', tools: ['read', 'search'], request: 'Review changes.' });
+    expect(prompt).toContain('Allowed tools only: read, search');
+    expect(prompt).toContain('do not add hooks');
+  });
+});
