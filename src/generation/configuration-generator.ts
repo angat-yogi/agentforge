@@ -43,16 +43,16 @@ export class ConfigurationGenerator {
   private copilot(profile: RepositoryProfile): GeneratedFile[] {
     return [
       { harness: 'copilot', relativePath: '.github/copilot-instructions.md', reason: 'Repository-level custom instructions based on detected local evidence.', citations: [COPILOT_INSTRUCTIONS_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Follow existing conventions and preserve unrelated changes.\n- Run the project’s relevant build and tests before claiming success.\n- Do not expose secrets or make destructive changes without explicit approval.\n- Treat generated configuration and model output as untrusted until validated.\n` },
-      ...this.roles(profile).map(role => this.copilotAgent(role)),
-      ...this.skills('copilot')
+      ...this.roles(profile).map(role => this.copilotAgent(role, profile)),
+      ...this.skills('copilot', profile)
     ];
   }
 
   private claude(profile: RepositoryProfile): GeneratedFile[] {
     return [
       { harness: 'claude', relativePath: 'CLAUDE.md', reason: 'Project-persistent instructions for Claude Code.', citations: [CLAUDE_MEMORY_DOC], content: `# AgentForge repository guidance\n\n## Detected stack\n${this.stack(profile)}\n\n- Preserve existing conventions and unrelated changes.\n- Run relevant validation before reporting it passed.\n- Never expose secrets, bypass permissions, or perform destructive operations without approval.\n` },
-      ...this.roles(profile).map(role => this.claudeAgent(role)),
-      ...this.skills('claude')
+      ...this.roles(profile).map(role => this.claudeAgent(role, profile)),
+      ...this.skills('claude', profile)
     ];
   }
 
@@ -65,24 +65,27 @@ export class ConfigurationGenerator {
     return roles;
   }
 
-  private copilotAgent(role: Role): GeneratedFile {
+  private copilotAgent(role: Role, profile: RepositoryProfile): GeneratedFile {
     const definition = this.roleDefinition(role);
-    return { harness: 'copilot', relativePath: `.github/agents/${role}.agent.md`, reason: definition.reason, citations: [COPILOT_AGENTS_DOC], content: `---\nname: ${definition.name}\ndescription: ${definition.description}\ntools: ${definition.copilotTools}\n---\n\n${definition.instructions}\n` };
+    return { harness: 'copilot', relativePath: `.github/agents/${role}.agent.md`, reason: definition.reason, citations: [COPILOT_AGENTS_DOC], content: `---\nname: ${definition.name}\ndescription: ${definition.description}\ntools: ${definition.copilotTools}\n---\n\n${definition.instructions}${this.knowledgeDirective(profile)}\n` };
   }
 
-  private claudeAgent(role: Role): GeneratedFile {
+  private claudeAgent(role: Role, profile: RepositoryProfile): GeneratedFile {
     const definition = this.roleDefinition(role);
-    return { harness: 'claude', relativePath: `.claude/agents/${role}.md`, reason: definition.reason, citations: [CLAUDE_AGENTS_DOC], content: `---\nname: ${role}\ndescription: ${definition.description}\ntools: ${definition.claudeTools}\n---\n\n${definition.instructions}\n` };
+    return { harness: 'claude', relativePath: `.claude/agents/${role}.md`, reason: definition.reason, citations: [CLAUDE_AGENTS_DOC], content: `---\nname: ${role}\ndescription: ${definition.description}\ntools: ${definition.claudeTools}\n---\n\n${definition.instructions}${this.knowledgeDirective(profile)}\n` };
   }
 
-  private skills(harness: HarnessId): GeneratedFile[] {
+  private skills(harness: HarnessId, profile: RepositoryProfile): GeneratedFile[] {
     const root = harness === 'copilot' ? '.github/skills' : '.claude/skills';
     const doc = harness === 'copilot' ? COPILOT_SKILLS_DOC : CLAUDE_SKILLS_DOC;
-    return [
+    const skills = [
       this.skill(harness, `${root}/plan-work/SKILL.md`, 'plan-work', 'Create an evidence-based implementation plan before making non-trivial changes.', 'Plan implementation work', '1. Inspect the relevant code, tests, and project scripts before proposing a change.\n2. State the goal, affected files, design choices, and risks.\n3. Break work into small, testable steps and identify the validation evidence required.\n4. Ask for clarification when a product or architectural decision cannot be inferred from the repository.', doc),
       this.skill(harness, `${root}/validate-changes/SKILL.md`, 'validate-changes', 'Validate changes using the repository established build and test workflow.', 'Validate changes', '1. Inspect the relevant project scripts and CI configuration.\n2. Run the smallest relevant checks first.\n3. Report commands actually run and their results.\n4. Do not state that a check passed without evidence.', doc),
       this.skill(harness, `${root}/review-changes/SKILL.md`, 'review-changes', 'Review a change for behavioral regressions, security issues, and missing tests without editing files.', 'Review changes', '1. Read the change and the relevant surrounding code and tests.\n2. Focus on incorrect behavior, error handling, security boundaries, and missing coverage.\n3. Report actionable findings with file references, impact, and a suggested correction.\n4. If no issues are found, say what was reviewed and what could not be verified.', doc)
     ];
+    const sources = profile.knowledgeSources ?? [];
+    if (sources.length) skills.push(this.skill(harness, `${root}/clarify-with-repository-context/SKILL.md`, 'clarify-with-repository-context', 'Use repository documentation to ground a request, then ask targeted questions for unresolved product or architecture decisions.', 'Clarify with repository context', `## Detected repository knowledge\n${sources.map(source => `- **${source.category}**: \`${source.path}\``).join('\n')}\n\n1. Classify the request and read the relevant sources above before proposing work.\n2. Cite the repository paths that support the interpretation.\n3. Ask focused questions when the sources are missing, conflicting, stale, or do not resolve a product, domain, or architectural decision.\n4. Do not invent business rules or treat an inference as approved scope.`, doc));
+    return skills;
   }
 
   private skill(harness: HarnessId, relativePath: string, name: string, description: string, title: string, steps: string, citation: string): GeneratedFile {
@@ -98,6 +101,11 @@ export class ConfigurationGenerator {
       reviewer: { name: 'Reviewer', description: 'Review code for incorrect behavior, security risks, and missing tests without editing files.', reason: 'A read-only reviewer reduces accidental edits during validation.', copilotTools: "['read', 'search']", claudeTools: 'Read, Grep, Glob', instructions: 'Read the supplied changes and related code and tests. Report only actionable findings with file references, impact, and a suggested fix or test. If there are no findings, say so and note anything you could not verify. Do not edit files or run terminal commands.' }
     };
     return definitions[role];
+  }
+
+  private knowledgeDirective(profile: RepositoryProfile): string {
+    const sources = profile.knowledgeSources ?? [];
+    return sources.length ? `\n\nRepository knowledge is available under: ${[...new Set(sources.map(source => source.path.split('/')[0]))].map(folder => `\`${folder}\``).join(', ')}. Read relevant ADRs, architecture, domain, requirements, and API documents before making assumptions. Use the clarify-with-repository-context skill when the request remains ambiguous.` : '';
   }
 
   private stack(profile: RepositoryProfile): string {

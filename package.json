@@ -1,7 +1,7 @@
 {
   "name": "agentforge",
   "displayName": "AgentForge",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local-first agentic SDLC setup generator.",
   "publisher": "agentforge",
   "engines": {

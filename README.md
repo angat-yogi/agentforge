@@ -19,6 +19,8 @@ The package currently targets VS Code 1.146 or newer. The packaged SQLite driver
 
 Generated files include documented project instructions, focused custom agents, and reusable skills: `.github/copilot-instructions.md`, `.github/agents/*.agent.md`, `.github/skills/*/SKILL.md`, `CLAUDE.md`, `.claude/agents/*.md`, and `.claude/skills/*/SKILL.md`. AgentForge always creates planning, testing, and read-only review roles; it adds backend and frontend implementation roles only when repository evidence supports them. Existing files are preserved. Rollback only deletes unchanged files created by the latest AgentForge apply operation.
 
+When analysis finds repository-owned knowledge, AgentForge additionally creates a `clarify-with-repository-context` skill. It identifies up to 30 relevant sources from common documentation locations, including ADRs/decisions, architecture and C4 diagrams, domain glossaries, requirements, API contracts, and runbooks. The generated skill directs agents to read the applicable sources, cite them, and ask focused questions instead of inventing unresolved requirements.
+
 ## Safety and limitations
 
 - Workspace analysis requires VS Code Workspace Trust.
