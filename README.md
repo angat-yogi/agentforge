@@ -63,4 +63,8 @@ npm run package
 
 For a production rollout, also test the packaged VSIX in a clean VS Code profile on each supported platform, authenticate with the organization-approved AI providers, review generated files in representative repositories, and obtain security/privacy approval for the allowed model providers. Publishing to the VS Code Marketplace additionally requires a verified publisher identity, Marketplace listing assets, and a release process; internal Azure DevOps distribution can use the signed VSIX instead.
 
+## GitHub release process
+
+The verification workflow runs on every pull request and push to `main`. To publish a tested VSIX on GitHub, update the version and changelog, merge the verified change to `main`, then create and push a matching version tag such as `v0.1.16`. The release workflow rebuilds, tests, packages, and attaches the VSIX to a GitHub Release. Create the tag only after validating the artifact on the intended platforms.
+
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md), and [`docs/HARNESS_COMPATIBILITY.md`](docs/HARNESS_COMPATIBILITY.md) for implementation details.
