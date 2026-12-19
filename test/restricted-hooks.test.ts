@@ -1,0 +1,3 @@
+import { renderHookConfig, validateHookConfig } from '../src/configuration/restricted-hooks';
+import { describe, expect, it } from 'vitest';
+describe('restricted hooks', () => { it('accepts only fixed lifecycle events', () => { expect(validateHookConfig(JSON.parse(renderHookConfig(['file.saved', 'handoff.published'])))).toEqual({ version: 1, enabledEvents: ['file.saved', 'handoff.published'] }); expect(validateHookConfig({ version: 1, enabledEvents: ['file.saved'], command: 'rm -rf .' })).toBeUndefined(); expect(validateHookConfig({ version: 1, enabledEvents: ['shell.execute'] })).toBeUndefined(); }); });
