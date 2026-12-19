@@ -1,0 +1,3 @@
+import { auditConfiguration } from '../src/configuration/configuration-auditor';
+import { describe, expect, it } from 'vitest';
+describe('configuration auditor', () => { it('finds invalid skill syntax and a deleted direct reference', () => { expect(auditConfiguration([{ relativePath: '.github/copilot-instructions.md', content: 'Use `.github/skills/missing/SKILL.md`.' }, { relativePath: '.github/skills/bad/SKILL.md', content: '# no frontmatter' }])).toEqual(expect.arrayContaining([{ relativePath: '.github/copilot-instructions.md', message: 'Direct configuration reference is missing: .github/skills/missing/SKILL.md' }, { relativePath: '.github/skills/bad/SKILL.md', message: 'Skill requires YAML frontmatter with a lowercase name and description.' }])); }); });

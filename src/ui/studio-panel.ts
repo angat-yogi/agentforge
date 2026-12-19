@@ -11,7 +11,7 @@ const actions: Record<string, { command: string; title: string }> = {
   inventory: { command: 'agentforge.viewConfigurationInventory', title: 'View configuration inventory' },
   restoreRevision: { command: 'agentforge.restoreLastConfigurationRevision', title: 'Restore last configuration revision' },
   configureHooks: { command: 'agentforge.configureRestrictedHooks', title: 'Configure restricted hooks' },
-  syncSetup: { command: 'agentforge.syncSetup', title: 'Sync AgentForge setup' },
+  syncSetup: { command: 'agentforge.syncAuditedSetup', title: 'Sync AgentForge setup' },
   createTask: { command: 'agentforge.createTask', title: 'Create task' },
   checkpoint: { command: 'agentforge.createCheckpoint', title: 'Create checkpoint' },
   publishHandoff: { command: 'agentforge.publishHandoff', title: 'Publish active handoff' },
