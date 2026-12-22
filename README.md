@@ -18,7 +18,8 @@ AgentForge targets VS Code 1.96 or newer. Its task and handoff state uses portab
 2. Optionally choose **Analyze with AI**. AgentForge asks the user to select an available VS Code language model, shows the exact bounded file context, and requires approval before sending it.
 3. Choose **Generate setup**, preview the generated agents, skills, and instructions, then selectively apply them.
 4. Use **Sync setup** regularly. It audits supported configuration syntax and direct references before comparing the workspace with the standards in the installed AgentForge version. Missing files are preselected; existing files are never overwritten unless explicitly selected and confirmed.
-5. Use **Create task**, **Create checkpoint**, and **Publish handoff** to maintain a durable `.agentforge/handoffs/ACTIVE.md` that another agent can safely resume.
+5. Open the **AgentForge: Dashboard** view to see configuration health, managed-file counts, and any syntax or direct-reference issues. Use **Refresh Configuration Health** after manual edits.
+6. Use **Create task**, **Create checkpoint**, and **Publish handoff** to maintain a durable `.agentforge/handoffs/ACTIVE.md` that another agent can safely resume.
 
 Studio also supports slash commands such as `/analyze`, `/sync`, `/inventory`, `/restore`, `/hooks`, and `/delete`. Common plain-language requests are routed to the relevant reviewable workflow; ambiguous requests are not executed automatically.
 

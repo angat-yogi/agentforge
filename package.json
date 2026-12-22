@@ -107,6 +107,10 @@
         "title": "AgentForge: View Configuration Inventory"
       },
       {
+        "command": "agentforge.refreshConfigurationHealth",
+        "title": "AgentForge: Refresh Configuration Health"
+      },
+      {
         "command": "agentforge.configureRestrictedHooks",
         "title": "AgentForge: Configure Restricted Hooks"
       },

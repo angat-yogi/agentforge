@@ -74,7 +74,22 @@ export function activate(context: vscode.ExtensionContext): void {
     const configurationFiles = files.filter(uri => isAgentForgeConfigurationPath(path.relative(folder.uri.fsPath, uri.fsPath)));
     return Promise.all(configurationFiles.map(async uri => ({ relativePath: path.relative(folder.uri.fsPath, uri.fsPath), content: Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8') })));
   };
-  const refreshConfigurationInventory = async () => dashboard.setInventory((await discoverConfiguration()).map(item => ({ kind: item.kind, relativePath: item.relativePath })));
+  const refreshConfigurationInventory = async () => {
+    const inventory = await discoverConfiguration();
+    const findings = auditConfiguration(await readConfigurationTextFiles());
+    dashboard.setInventory(inventory.map(item => ({ kind: item.kind, relativePath: item.relativePath })));
+    dashboard.setHealth({
+      status: !inventory.length ? 'not-configured' : findings.length ? 'needs-review' : 'healthy',
+      summary: !inventory.length ? 'No supported AgentForge configuration is present in this workspace.' : findings.length ? `${findings.length} integrity issue${findings.length === 1 ? '' : 's'} need review before sync.` : 'Supported configuration syntax and direct references are valid.',
+      findings,
+      checkedAt: new Date().toISOString()
+    });
+  };
+  context.subscriptions.push(vscode.commands.registerCommand('agentforge.refreshConfigurationHealth', async () => {
+    await refreshConfigurationInventory();
+    void vscode.window.showInformationMessage('AgentForge configuration health refreshed.');
+  }));
+  void refreshConfigurationInventory();
   context.subscriptions.push(vscode.commands.registerCommand('agentforge.configureRestrictedHooks', async () => { const folder = vscode.workspace.workspaceFolders?.[0]; if (!folder || !vscode.workspace.isTrusted) { void vscode.window.showWarningMessage('Open and trust a workspace before configuring hooks.'); return; } const selected = await vscode.window.showQuickPick(safeHookEvents.map(event => ({ label: event, description: event === 'file.saved' ? 'Record saves in the active task timeline' : event === 'task.checkpoint' ? 'Document checkpoint lifecycle events' : 'Document published-handoff events', picked: event === 'file.saved' })), { canPickMany: true, title: 'Enable restricted AgentForge hooks', placeHolder: 'These are local lifecycle records only; no commands or network actions run.' }); if (!selected) return; const target = vscode.Uri.joinPath(folder.uri, ...hookConfigPath.split('/')); let before: string | undefined; try { before = Buffer.from(await vscode.workspace.fs.readFile(target)).toString('utf8'); } catch { /* first configuration */ } const after = renderHookConfig(selected.map(item => item.label as SafeHookEvent)); const approval = await vscode.window.showWarningMessage(`Write ${hookConfigPath} with ${selected.length} fixed local event(s)? AgentForge hooks cannot run shell commands, access URLs, or alter permissions.`, { modal: true }, 'Enable Hooks'); if (approval !== 'Enable Hooks') return; await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder.uri, '.agentforge')); await vscode.workspace.fs.writeFile(target, Buffer.from(after, 'utf8')); await configurationRevisions.record(folder.uri.fsPath, 'Configure restricted hooks', [{ relativePath: hookConfigPath, before, after }]); await refreshConfigurationInventory(); void vscode.window.showInformationMessage('Restricted AgentForge hooks enabled. They record selected lifecycle events locally only.'); }));
   const deleteConfiguration = async (kind?: ConfigurationKind): Promise<void> => {
     const folder = vscode.workspace.workspaceFolders?.[0];
