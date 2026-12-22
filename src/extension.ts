@@ -37,7 +37,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const lifecycle = new LifecycleBridge(tasks);
   const documentation = new DocumentationRegistry(context.globalStorageUri.fsPath, new OfficialDocumentationFetcher());
   context.subscriptions.push({ dispose: () => tasks.close() });
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider(DashboardProvider.viewType, dashboard));
+  context.subscriptions.push(vscode.window.registerTreeDataProvider(DashboardProvider.viewType, dashboard));
   context.subscriptions.push(vscode.commands.registerCommand(StudioPanel.command, () => StudioPanel.show(context)));
   context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(async document => { const activeTaskId = context.workspaceState.get<string>('activeTaskId'); const folder = vscode.workspace.getWorkspaceFolder(document.uri); if (!activeTaskId || !folder || !vscode.workspace.isTrusted) return; const relativePath = path.relative(folder.uri.fsPath, document.uri.fsPath); if (!relativePath || relativePath.startsWith('..')) return; try { const hookUri = vscode.Uri.joinPath(folder.uri, ...hookConfigPath.split('/')); let hooksEnabled = false; try { hooksEnabled = Boolean(validateHookConfig(JSON.parse(Buffer.from(await vscode.workspace.fs.readFile(hookUri)).toString('utf8')))?.enabledEvents.includes('file.saved')); } catch { /* no valid opt-in hook configuration */ } lifecycle.record({ taskId: activeTaskId, eventType: 'file.saved', summary: `Saved ${relativePath}`, evidence: [relativePath], source: hooksEnabled ? 'hook' : 'extension' }); } catch { /* lifecycle observation must never block editing */ } }));
   const getProfile = async (): Promise<{ profile: RepositoryProfile; root: string } | undefined> => {

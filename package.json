@@ -1,7 +1,7 @@
 {
   "name": "agentforge",
   "displayName": "AgentForge",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "Local-first AI agent workflow, configuration, and handoff manager for VS Code.",
   "publisher": "agentforge",
   "engines": {
@@ -184,8 +184,7 @@
       "agentforge": [
         {
           "id": "agentforge.dashboard",
-          "name": "Dashboard",
-          "type": "webview"
+          "name": "Dashboard"
         }
       ]
     }

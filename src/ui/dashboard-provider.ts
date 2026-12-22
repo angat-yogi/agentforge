@@ -8,27 +8,62 @@ export interface ConfigurationHealth {
   readonly checkedAt: string;
 }
 
-const escape = (value: string): string => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] ?? character));
+class DashboardItem extends vscode.TreeItem {
+  constructor(label: string, description?: string, children: readonly DashboardItem[] = [], command?: vscode.Command) {
+    super(label, children.length ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
+    this.description = description;
+    this.children = children;
+    this.command = command;
+  }
+  readonly children: readonly DashboardItem[];
+}
 
-export class DashboardProvider implements vscode.WebviewViewProvider {
+/** A native tree view avoids webview service workers and remains usable in constrained VS Code environments. */
+export class DashboardProvider implements vscode.TreeDataProvider<DashboardItem> {
   static readonly viewType = 'agentforge.dashboard';
-  private view?: vscode.WebviewView;
   private profile?: RepositoryProfile;
   private inventory: readonly { kind: string; relativePath: string }[] = [];
   private health?: ConfigurationHealth;
-  resolveWebviewView(view: vscode.WebviewView): void { this.view = view; view.webview.options = { enableScripts: false, enableCommandUris: true }; this.render(); }
-  setProfile(profile: RepositoryProfile): void { this.profile = profile; this.render(); }
-  setInventory(inventory: readonly { kind: string; relativePath: string }[]): void { this.inventory = inventory; this.render(); }
-  setHealth(health: ConfigurationHealth): void { this.health = health; this.render(); }
-  private render(): void {
-    if (!this.view) return;
-    const p = this.profile;
-    const groups = this.inventory.reduce<Record<string, string[]>>((all, item) => { (all[item.kind] ??= []).push(item.relativePath); return all; }, {});
-    const counts = Object.entries(groups).map(([kind, files]) => `<span class="count"><b>${escape(kind)}</b><strong>${files.length}</strong></span>`).join('');
+  private readonly changed = new vscode.EventEmitter<DashboardItem | undefined | void>();
+  readonly onDidChangeTreeData = this.changed.event;
+
+  setProfile(profile: RepositoryProfile): void { this.profile = profile; this.changed.fire(); }
+  setInventory(inventory: readonly { kind: string; relativePath: string }[]): void { this.inventory = inventory; this.changed.fire(); }
+  setHealth(health: ConfigurationHealth): void { this.health = health; this.changed.fire(); }
+  getTreeItem(element: DashboardItem): vscode.TreeItem { return element; }
+  getChildren(element?: DashboardItem): DashboardItem[] { return [...(element ? element.children : this.roots())]; }
+
+  private roots(): DashboardItem[] {
     const health = this.health;
-    const healthContent = !health ? '<p class="muted">Open a workspace to assess AgentForge configuration.</p>' : `<section class="health ${health.status}"><div class="health-title"><span class="dot"></span><div><b>${health.status === 'healthy' ? 'Healthy' : health.status === 'needs-review' ? 'Needs review' : 'Not configured'}</b><p>${escape(health.summary)}</p></div></div>${health.findings.length ? `<ul>${health.findings.map(finding => `<li><code>${escape(finding.relativePath)}</code><br>${escape(finding.message)}</li>`).join('')}</ul>` : ''}<p class="checked">Checked ${escape(new Date(health.checkedAt).toLocaleString())}</p><p><a href="command:agentforge.refreshConfigurationHealth">Refresh health</a>${health.status === 'needs-review' ? ' · <a href="command:agentforge.viewConfigurationInventory">View configuration</a>' : health.status === 'not-configured' ? ' · <a href="command:agentforge.generateSetup">Generate setup</a>' : ' · <a href="command:agentforge.syncAuditedSetup">Check for standards updates</a>'}</p></section>`;
-    const inventory = Object.keys(groups).length ? `<section><h3>Configuration inventory</h3><div class="counts">${counts}</div><details><summary>Show ${this.inventory.length} managed file${this.inventory.length === 1 ? '' : 's'}</summary><ul>${this.inventory.map(item => `<li><code>${escape(item.relativePath)}</code> <span class="tag">${escape(item.kind)}</span></li>`).join('')}</ul></details><p><a href="command:agentforge.viewConfigurationInventory">Open full inventory</a></p></section>` : '<section><h3>Configuration inventory</h3><p class="muted">No supported AgentForge configuration files found.</p></section>';
-    const repository = p ? `<section><h3>${escape(p.repositoryName)}</h3><p><b>Technology</b><br>${[...p.languages, ...p.frameworks].map(item => escape(`${item.name}${item.version ? ` ${item.version}` : ''}`)).join('<br>') || 'No technology detected'}</p><p><b>Repository knowledge</b><br>${p.knowledgeSources?.length ? `${p.knowledgeSources.length} source(s): ${escape([...new Set(p.knowledgeSources.map(source => source.category))].join(', '))}` : 'None detected'}</p></section>` : '<section><p class="muted">Analyze this workspace to show its technology and knowledge sources.</p><p><a href="command:agentforge.analyzeRepository">Analyze repository</a></p></section>';
-    this.view.webview.html = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:var(--vscode-font-family);color:var(--vscode-foreground);padding:0 8px}h2{letter-spacing:.08em;font-size:14px;margin:16px 0}h3{font-size:14px;margin:0 0 10px}section{border:1px solid var(--vscode-panel-border);border-radius:8px;padding:12px;margin:12px 0;background:var(--vscode-sideBar-background)}p{line-height:1.45;margin:7px 0}.muted,.checked{color:var(--vscode-descriptionForeground);font-size:12px}.health{border-left:4px solid var(--vscode-charts-green)}.health.needs-review{border-left-color:var(--vscode-editorWarning-foreground)}.health.not-configured{border-left-color:var(--vscode-descriptionForeground)}.health-title{display:flex;gap:9px}.dot{width:9px;height:9px;border-radius:50%;background:var(--vscode-charts-green);margin-top:5px;flex:none}.needs-review .dot{background:var(--vscode-editorWarning-foreground)}.not-configured .dot{background:var(--vscode-descriptionForeground)}ul{padding-left:18px}li{margin:7px 0}code{font-family:var(--vscode-editor-font-family);font-size:11px;overflow-wrap:anywhere}.counts{display:flex;gap:7px;flex-wrap:wrap}.count{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--vscode-panel-border);border-radius:999px;padding:3px 8px;font-size:11px}.count strong{background:var(--vscode-badge-background);color:var(--vscode-badge-foreground);border-radius:999px;padding:0 5px}.tag{font-size:10px;color:var(--vscode-descriptionForeground)}a{color:var(--vscode-textLink-foreground);text-decoration:none}a:hover{text-decoration:underline}summary{cursor:pointer;margin-top:12px}</style></head><body><h2>AGENTFORGE · HEALTH</h2>${healthContent}${inventory}${repository}</body></html>`;
+    const refresh: vscode.Command = { command: 'agentforge.refreshConfigurationHealth', title: 'Refresh Configuration Health' };
+    const status = health?.status === 'healthy' ? 'Healthy' : health?.status === 'needs-review' ? 'Needs review' : 'Not configured';
+    const icon = health?.status === 'healthy' ? 'pass' : health?.status === 'needs-review' ? 'warning' : 'circle-outline';
+    const healthChildren = health ? [
+      new DashboardItem(health.summary),
+      ...health.findings.map(finding => new DashboardItem(finding.relativePath, finding.message)),
+      new DashboardItem(`Last checked: ${new Date(health.checkedAt).toLocaleString()}`),
+      new DashboardItem('Refresh configuration health', undefined, [], refresh)
+    ] : [new DashboardItem('Open a workspace to assess configuration.'), new DashboardItem('Refresh configuration health', undefined, [], refresh)];
+    const healthItem = new DashboardItem(`Configuration health: ${status}`, undefined, healthChildren);
+    healthItem.iconPath = new vscode.ThemeIcon(icon);
+    healthItem.tooltip = health?.summary ?? 'No workspace configuration has been assessed.';
+
+    const grouped = this.inventory.reduce<Record<string, DashboardItem[]>>((all, item) => {
+      (all[item.kind] ??= []).push(new DashboardItem(item.relativePath));
+      return all;
+    }, {});
+    const inventoryChildren = Object.entries(grouped).sort(([left], [right]) => left.localeCompare(right)).map(([kind, items]) => new DashboardItem(`${kind[0].toUpperCase()}${kind.slice(1)}s (${items.length})`, undefined, items));
+    const inventory = new DashboardItem(`Configuration inventory (${this.inventory.length})`, undefined, inventoryChildren, this.inventory.length ? { command: 'agentforge.viewConfigurationInventory', title: 'View Configuration Inventory' } : { command: 'agentforge.generateSetup', title: 'Generate Setup' });
+    inventory.iconPath = new vscode.ThemeIcon('files');
+
+    const profile = this.profile;
+    const repositoryChildren = profile ? [
+      new DashboardItem(`Technology: ${[...profile.languages, ...profile.frameworks].map(item => `${item.name}${item.version ? ` ${item.version}` : ''}`).join(', ') || 'None detected'}`),
+      new DashboardItem(`Knowledge sources: ${profile.knowledgeSources?.length ?? 0}`),
+      new DashboardItem(`Existing AI configuration: ${profile.existingAiConfigurations.length}`)
+    ] : [new DashboardItem('Analyze repository', undefined, [], { command: 'agentforge.analyzeRepository', title: 'Analyze Repository' })];
+    const repository = new DashboardItem(profile ? profile.repositoryName : 'Repository', undefined, repositoryChildren);
+    repository.iconPath = new vscode.ThemeIcon('repo');
+    return [healthItem, inventory, repository];
   }
 }

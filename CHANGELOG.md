@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.18
+
+- Replaced the sidebar webview dashboard with a native VS Code tree view, eliminating its dependency on the webview service-worker runtime.
+- Added configuration health, integrity findings, managed-file inventory, and direct dashboard actions in the native view.
+
 ## 0.1.17
 
 - Replaced the native SQLite task-state dependency with portable local JSON storage to prevent extension-host crashes on supported VS Code/Electron runtimes.
