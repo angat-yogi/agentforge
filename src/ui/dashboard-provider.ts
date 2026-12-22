@@ -2,10 +2,12 @@ import * as vscode from 'vscode';
 import { RepositoryProfile } from '../domain/profile';
 
 export interface ConfigurationHealth {
-  readonly status: 'healthy' | 'needs-review' | 'not-configured';
+  readonly status: 'healthy' | 'needs-review' | 'missing-file' | 'stale-standard' | 'invalid-syntax' | 'not-configured';
   readonly summary: string;
   readonly findings: readonly { relativePath: string; message: string }[];
   readonly checkedAt: string;
+  readonly referenceCount: number;
+  readonly lastSyncedAt?: string;
 }
 
 class DashboardItem extends vscode.TreeItem {
@@ -36,11 +38,13 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardItem>
   private roots(): DashboardItem[] {
     const health = this.health;
     const refresh: vscode.Command = { command: 'agentforge.refreshConfigurationHealth', title: 'Refresh Configuration Health' };
-    const status = health?.status === 'healthy' ? 'Healthy' : health?.status === 'needs-review' ? 'Needs review' : 'Not configured';
-    const icon = health?.status === 'healthy' ? 'pass' : health?.status === 'needs-review' ? 'warning' : 'circle-outline';
+    const status = health?.status === 'healthy' ? 'Healthy' : health?.status === 'invalid-syntax' ? 'Invalid syntax' : health?.status === 'missing-file' ? 'Missing file' : health?.status === 'stale-standard' ? 'Stale standard' : health?.status === 'needs-review' ? 'Needs review' : 'Not configured';
+    const icon = health?.status === 'healthy' ? 'pass' : health?.status === 'not-configured' ? 'circle-outline' : 'warning';
     const healthChildren = health ? [
       new DashboardItem(health.summary),
       ...health.findings.map(finding => new DashboardItem(finding.relativePath, finding.message)),
+      new DashboardItem(`Direct configuration references: ${health.referenceCount}`),
+      new DashboardItem(`Last sync: ${health.lastSyncedAt ? new Date(health.lastSyncedAt).toLocaleString() : 'Never recorded'}`),
       new DashboardItem(`Last checked: ${new Date(health.checkedAt).toLocaleString()}`),
       new DashboardItem('Refresh configuration health', undefined, [], refresh)
     ] : [new DashboardItem('Open a workspace to assess configuration.'), new DashboardItem('Refresh configuration health', undefined, [], refresh)];
