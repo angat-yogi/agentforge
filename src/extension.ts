@@ -30,7 +30,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const dashboard = new DashboardProvider();
   const generator = new ConfigurationGenerator();
   mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
-  const tasks = new TaskStore(path.join(context.globalStorageUri.fsPath, 'agentforge.sqlite'));
+  const tasks = new TaskStore(path.join(context.globalStorageUri.fsPath, 'agentforge-tasks.json'));
   const configurationOperations = new ConfigurationOperationStore(context.globalStorageUri.fsPath);
   const configurationRevisions = new ConfigurationRevisionStore(context.globalStorageUri.fsPath);
   const recovery = new RecoveryEngine(new GitWorktreeStatusReader());

@@ -10,7 +10,7 @@ AgentForge follows the current VS Code customization model: shared conventions b
 2. In VS Code, run **Extensions: Install from VSIX** and select `agentforge-<version>.vsix`.
 3. Restart VS Code, open a trusted repository folder, and run **AgentForge: Open Studio**.
 
-AgentForge targets VS Code 1.96 or newer. Test the VSIX on every operating system your organization supports before broad rollout because the packaged SQLite dependency includes native code.
+AgentForge targets VS Code 1.96 or newer. Its task and handoff state uses portable local JSON storage, so it does not ship a native database addon. Test the VSIX on every operating system your organization supports before broad rollout.
 
 ## Recommended workflow
 

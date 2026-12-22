@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.17
+
+- Replaced the native SQLite task-state dependency with portable local JSON storage to prevent extension-host crashes on supported VS Code/Electron runtimes.
+- Preserved durable tasks, checkpoints, handoffs, events, sessions, artifacts, and validation evidence without shipping native code.
+
 ## 0.1.16
 
 - Restored compatibility with VS Code 1.96 and newer.
