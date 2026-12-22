@@ -2,13 +2,15 @@
 
 AgentForge is a local-first VS Code extension for creating, reviewing, synchronizing, and recovering repository-specific AI development configuration. It supports GitHub Copilot and Claude Code project configuration without requiring an AgentForge API key.
 
+AgentForge follows the current VS Code customization model: shared conventions belong in instructions, repeatable task workflows in skills, and focused role behavior in custom agents. It keeps generated configuration small, repository-specific, source-controlled, and reviewable.
+
 ## Install
 
 1. Download the release VSIX, or build one with `npm install` and `npm run package`.
 2. In VS Code, run **Extensions: Install from VSIX** and select `agentforge-<version>.vsix`.
 3. Restart VS Code, open a trusted repository folder, and run **AgentForge: Open Studio**.
 
-AgentForge targets VS Code 1.146 or newer. Test the VSIX on every operating system your organization supports before broad rollout because the packaged SQLite dependency includes native code.
+AgentForge targets VS Code 1.96 or newer. Test the VSIX on every operating system your organization supports before broad rollout because the packaged SQLite dependency includes native code.
 
 ## Recommended workflow
 

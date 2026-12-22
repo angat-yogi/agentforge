@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.16
+
+- Restored compatibility with VS Code 1.96 and newer.
+
 ## 0.1.15
 
 - Added audited setup sync and an all-clear status only after supported syntax, direct-reference, and standards checks pass.

@@ -1,16 +1,22 @@
 {
   "name": "agentforge",
   "displayName": "AgentForge",
-  "version": "0.1.15",
-  "description": "Local-first agentic SDLC setup generator.",
+  "version": "0.1.16",
+  "description": "Local-first AI agent workflow, configuration, and handoff manager for VS Code.",
   "publisher": "agentforge",
   "engines": {
-    "vscode": "^1.146.0"
+    "vscode": "^1.96.0"
   },
   "categories": [
     "AI",
-    "Other"
+    "Other",
+    "Testing"
   ],
+  "icon": "media/agentforge.png",
+  "galleryBanner": {
+    "color": "#071633",
+    "theme": "dark"
+  },
   "activationEvents": [
     "onView:agentforge.dashboard",
     "onCommand:agentforge.analyzeRepository"
@@ -36,7 +42,7 @@
     "sdlc",
     "developer-tools"
   ],
-  "author": "",
+  "author": "Angat Yogi",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -184,7 +190,7 @@
     "@types/better-sqlite3": "^9.6.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.12",
-    "@types/vscode": "^1.146.0",
+    "@types/vscode": "^1.96.0",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",
     "@vscode/test-electron": "^3.1.0",
